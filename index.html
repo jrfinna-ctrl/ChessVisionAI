@@ -2,11 +2,11 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17212b">
 <title>ChessVisionAI</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#17212b;color:#eee;font-family:Arial,sans-serif}
@@ -39,7 +39,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 </header>
 <main>
 <section class="panel">
-<div class="status" id="status">Bianco muove</div>
+<div class="status" id="status">Caricamento...</div>
 <div id="board" aria-label="Scacchiera"></div>
 <div class="controls">
 <button class="action" id="undo">↶ Indietro</button>
@@ -52,71 +52,122 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 </section>
 <section class="panel">
 <strong>ChessVisionAI Analysis</strong>
-<p id="analysis">Motore di analisi non ancora collegato. Lo aggiungeremo nel prossimo passaggio.</p>
+<p id="analysis">Regole degli scacchi collegate. Il motore Stockfish sarà aggiunto in seguito.</p>
 </section>
-<footer>ChessVisionAI · Versione 0.1 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 0.2 · Gratuito</footer>
 </main>
 <script>
-const initial="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+const game = new Chess();
 const symbols={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
-let board=[],turn="w",selected=-1,history=[],moves=[];
-function load(){
- board=[];
- initial.split("/").forEach(row=>{
-  for(const c of row){
-   if(/[1-8]/.test(c)){
-    for(let i=0;i<+c;i++)board.push(".");
-   }else board.push(c);
-  }
- });
- turn="w";selected=-1;history=[];moves=[];render();
-}
+let selected=null;
+let history=[];
+
 function render(){
  const el=document.getElementById("board");
  el.innerHTML="";
- board.forEach((p,i)=>{
-  const b=document.createElement("button");
-  b.className="square "+((Math.floor(i/8)+i%8)%2?"dark":"light");
-  if(i===selected)b.classList.add("selected");
-  b.innerHTML=p==="."?"":
-   '<span class="piece '+(p===p.toUpperCase()?"white":"black")+'">'+symbols[p]+'</span>';
-  b.setAttribute("aria-label",String.fromCharCode(97+i%8)+(8-Math.floor(i/8)));
-  b.onclick=()=>click(i);
-  el.appendChild(b);
+ const position=game.board();
+ const legal=selected?game.moves({square:selected,verbose:true}):[];
+ const targets=legal.map(m=>m.to);
+
+ position.forEach((row,r)=>{
+  row.forEach((piece,c)=>{
+   const square=String.fromCharCode(97+c)+(8-r);
+   const b=document.createElement("button");
+   b.className="square "+((r+c)%2?"dark":"light");
+   if(square===selected)b.classList.add("selected");
+   if(targets.includes(square))b.classList.add("target");
+   if(piece){
+    const symbol=symbols[piece.color==="w"?piece.type.toUpperCase():piece.type];
+    b.innerHTML='<span class="piece '+(piece.color==="w"?"white":"black")+'">'+symbol+'</span>';
+   }
+   b.setAttribute("aria-label",square);
+   b.onclick=()=>click(square);
+   el.appendChild(b);
+  });
  });
- document.getElementById("status").textContent=turn==="w"?"Turno del Bianco":"Turno del Nero";
- document.getElementById("moves").textContent=moves.length?moves.join(" · "):"Nessuna mossa ancora.";
- document.getElementById("undo").disabled=!history.length;
+
+ let status;
+ if(game.isCheckmate())status="Scacco matto! "+(game.turn()==="w"?"Vince il Nero.":"Vince il Bianco.");
+ else if(game.isDraw())status="Patta!";
+ else if(game.isCheck())status=(game.turn()==="w"?"Bianco":"Nero")+" sotto scacco!";
+ else status=game.turn()==="w"?"Turno del Bianco":"Turno del Nero";
+
+ document.getElementById("status").textContent=status;
+ document.getElementById("moves").textContent=
+  game.history().length?game.history().join(" · "):"Nessuna mossa ancora.";
+ document.getElementById("undo").disabled=history.length===0;
 }
-function click(i){
- const p=board[i];
- if(selected<0){
-  if(p==="."||(turn==="w"&&p!==p.toUpperCase())||(turn==="b"&&p!==p.toLowerCase()))return;
-  selected=i;render();return;
+
+function click(square){
+ if(game.isGameOver())return;
+
+ const piece=game.get(square);
+
+ if(selected===null){
+  if(piece&&piece.color===game.turn()){
+   selected=square;
+  }
+  render();
+  return;
  }
- if(i===selected){selected=-1;render();return}
- if(p!=="."&&((turn==="w"&&p===p.toUpperCase())||(turn==="b"&&p===p.toLowerCase()))){
-  selected=i;render();return;
+
+ if(selected===square){
+  selected=null;
+  render();
+  return;
  }
- const from=selected;
- history.push({board:board.slice(),turn,moves:moves.slice()});
- board[i]=board[from];
- board[from]=".";
- if(board[i]==="P"&&i<8)board[i]="Q";
- if(board[i]==="p"&&i>=56)board[i]="q";
- moves.push((turn==="w"?"Bianco":"Nero")+": "+
-  String.fromCharCode(97+from%8)+(8-Math.floor(from/8))+"-"+
-  String.fromCharCode(97+i%8)+(8-Math.floor(i/8)));
- turn=turn==="w"?"b":"w";
- selected=-1;render();
+
+ if(piece&&piece.color===game.turn()){
+  selected=square;
+  render();
+  return;
+ }
+
+ const options=game.moves({square:selected,verbose:true});
+ const candidate=options.filter(m=>m.to===square);
+ if(candidate.length===0){
+  selected=null;
+  render();
+  return;
+ }
+
+ let promotion="q";
+ if(candidate.some(m=>m.promotion)){
+  const choice=prompt("Promozione: q = Donna, r = Torre, b = Alfiere, n = Cavallo","q");
+  if(choice===null){selected=null;render();return;}
+  promotion=choice.toLowerCase();
+  if(!["q","r","b","n"].includes(promotion)){
+   alert("Scelta non valida.");
+   selected=null;render();return;
+  }
+ }
+
+ history.push(game.fen());
+ const result=game.move({from:selected,to:square,promotion});
+ selected=null;
+ if(!result)history.pop();
+ render();
 }
+
 document.getElementById("undo").onclick=()=>{
- const old=history.pop();
- if(!old)return;
- board=old.board;turn=old.turn;moves=old.moves;selected=-1;render();
+ if(!history.length)return;
+ game.load(history.pop());
+ selected=null;
+ render();
 };
-document.getElementById("restart").onclick=load;
-load();
+
+document.getElementById("restart").onclick=()=>{
+ game.reset();
+ history=[];
+ selected=null;
+ render();
+};
+
+if(typeof Chess==="undefined"){
+ document.getElementById("status").textContent="Errore: libreria scacchi non caricata. Controlla Internet.";
+}else{
+ render();
+}
 </script>
 </body>
 </html>
