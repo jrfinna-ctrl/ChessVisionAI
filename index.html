@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17212b">
 <title>ChessVisionAI</title>
-
 <script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
 
 <style>
@@ -18,47 +17,22 @@ header p{margin:6px 0 0;color:#aab7c4;font-size:13px}
 main{max-width:620px;margin:auto;padding:16px}
 .panel{background:#202c38;border-radius:12px;padding:14px;margin-bottom:14px}
 .status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
-#board{
- display:grid;
- grid-template-columns:repeat(8,1fr);
- width:100%;
- aspect-ratio:1;
- border:3px solid #293744;
- border-radius:4px;
- overflow:hidden;
- position:relative
-}
-.square{
- border:0;padding:0;
- display:flex;align-items:center;justify-content:center;
- aspect-ratio:1;
- font-size:clamp(25px,9vw,54px);
- cursor:pointer;position:relative
-}
+#board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:3px solid #293744;border-radius:4px;overflow:hidden;position:relative}
+.square{border:0;padding:0;display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:clamp(25px,9vw,54px);cursor:pointer;position:relative}
 .light{background:#eeeed2}
 .dark{background:#769656}
 .square.selected{background:#f6f669}
-.square.target:after{
- content:"";position:absolute;width:25%;height:25%;
- border-radius:50%;background:#244b2380
-}
+.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#244b2380}
 .piece.white{color:#fff;text-shadow:1px 2px 2px #222,-1px -1px 1px #222}
 .piece.black{color:#202020}
-#arrowLayer{
- position:absolute;inset:0;width:100%;height:100%;
- pointer-events:none;z-index:5
-}
+#arrowLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
-button.action{
- background:#354657;color:white;border:0;border-radius:7px;
- padding:11px 14px;font-size:14px;cursor:pointer
-}
+button.action{background:#354657;color:white;border:0;border-radius:7px;padding:11px 14px;font-size:14px;cursor:pointer}
 button.action.primary{background:#81b64c;color:#14200d}
 button:disabled{opacity:.4}
 #moves{min-height:35px;line-height:1.9;color:#d4e0e9;font-size:14px;overflow-wrap:anywhere}
-#analysis{color:#aab7c4;font-size:14px;line-height:1.6}
 #evaluation,#bestMove,#topMoves{color:#d4e0e9;font-size:14px;line-height:1.6}
-#topMoves{background:#17212b;padding:10px;border-radius:8px}
+#topMoves{background:#17212b;padding:12px;border-radius:8px}
 #qualityResults{font-size:14px;line-height:1.8;color:#d4e0e9}
 .quality-good{color:#81b64c}
 .quality-warning{color:#e5c454}
@@ -77,7 +51,6 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <section class="panel">
 <div class="status" id="status">Caricamento...</div>
 <div id="board" aria-label="Scacchiera"></div>
-
 <div class="controls">
 <button class="action" id="undo">↶ Indietro</button>
 <button class="action primary" id="restart">↻ Ricomincia</button>
@@ -92,34 +65,24 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <section class="panel">
 <strong>ChessVisionAI Analysis</strong>
 <p id="engineStatus">Caricamento motore Stockfish...</p>
-
-<button class="action primary" id="analyze" disabled>
-Analizza posizione
-</button>
-
-<button class="action" id="analyzeGame" disabled>
-Analizza partita
-</button>
-
+<button class="action primary" id="analyze" disabled>Analizza posizione</button>
+<button class="action" id="analyzeGame" disabled>Analizza partita</button>
 <p id="evaluation">Valutazione: non ancora disponibile</p>
 <p id="bestMove">Mossa migliore: non ancora disponibile</p>
-<p id="topMoves">Le 3 migliori mosse: non ancora disponibili</p>
+<div id="topMoves">Le 3 migliori mosse: non ancora disponibili</div>
 </section>
 
 <section class="panel">
 <strong>Qualità delle mosse</strong>
-<div id="qualityResults">
-Non hai ancora analizzato la partita.
-</div>
+<div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 0.6 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 0.7 · Gratuito</footer>
 </main>
 
 <script>
 if(typeof Chess==="undefined"){
- document.getElementById("status").textContent=
- "Errore: libreria scacchi non caricata.";
+ document.getElementById("status").textContent="Errore: libreria scacchi non caricata.";
 }else{
 
 const game=new Chess();
@@ -159,46 +122,30 @@ function clearArrow(){
 
 function showArrow(uci){
  clearArrow();
-
  if(!uci||uci.length<4)return;
 
- const from=uci.substring(0,2);
- const to=uci.substring(2,4);
-
- function coords(square){
-  const file=square.charCodeAt(0)-97;
-  const rank=Number(square[1]);
+ function coords(s){
   return {
-   x:file*100+50,
-   y:(8-rank)*100+50
+   x:(s.charCodeAt(0)-97)*100+50,
+   y:(8-Number(s[1]))*100+50
   };
  }
 
- const a=coords(from);
- const b=coords(to);
+ const a=coords(uci.substring(0,2));
+ const b=coords(uci.substring(2,4));
 
- const svg=document.createElementNS(
-  "http://www.w3.org/2000/svg","svg"
- );
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
  svg.setAttribute("id","arrowLayer");
  svg.setAttribute("viewBox","0 0 800 800");
  svg.setAttribute("preserveAspectRatio","none");
 
  svg.innerHTML=`
  <defs>
-  <marker id="greenArrowHead"
-   markerWidth="7" markerHeight="7"
-   refX="5" refY="3"
-   orient="auto" markerUnits="strokeWidth">
-   <path d="M0,0 L6,3 L0,6 Z" fill="#20a83a"/>
-  </marker>
+ <marker id="greenArrowHead" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
+ <path d="M0,0 L6,3 L0,6 Z" fill="#20a83a"/>
+ </marker>
  </defs>
- <line x1="${a.x}" y1="${a.y}"
-  x2="${b.x}" y2="${b.y}"
-  stroke="#20a83a" stroke-width="13"
-  stroke-linecap="round"
-  marker-end="url(#greenArrowHead)"
-  opacity="0.9"/>
+ <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#20a83a" stroke-width="13" stroke-linecap="round" marker-end="url(#greenArrowHead)" opacity="0.9"/>
  `;
 
  document.getElementById("board").appendChild(svg);
@@ -209,8 +156,7 @@ function render(){
  el.innerHTML="";
 
  const position=game.board();
- const legal=selected?
-  game.moves({square:selected,verbose:true}):[];
+ const legal=selected?game.moves({square:selected,verbose:true}):[];
  const targets=legal.map(m=>m.to);
 
  position.forEach((row,r)=>{
@@ -219,52 +165,35 @@ function render(){
    const b=document.createElement("button");
 
    b.className="square "+((r+c)%2?"dark":"light");
-
    if(square===selected)b.classList.add("selected");
    if(targets.includes(square))b.classList.add("target");
 
    if(piece){
-    const symbol=symbols[
-     piece.color==="w"?piece.type.toUpperCase():piece.type
-    ];
-
-    b.innerHTML='<span class="piece '+
-     (piece.color==="w"?"white":"black")+
-     '">'+symbol+'</span>';
+    const symbol=symbols[piece.color==="w"?piece.type.toUpperCase():piece.type];
+    b.innerHTML='<span class="piece '+(piece.color==="w"?"white":"black")+'">'+symbol+'</span>';
    }
 
    b.setAttribute("aria-label",square);
    b.type="button";
    b.onclick=()=>click(square);
-
    el.appendChild(b);
   });
  });
 
  let status;
-
  if(game.in_checkmate()){
-  status="Scacco matto! "+
-   (game.turn()==="w"?"Vince il Nero.":"Vince il Bianco.");
- }
- else if(game.in_draw()){
+  status="Scacco matto! "+(game.turn()==="w"?"Vince il Nero.":"Vince il Bianco.");
+ }else if(game.in_draw()){
   status="Patta!";
- }
- else if(game.in_check()){
+ }else if(game.in_check()){
   status=(game.turn()==="w"?"Bianco":"Nero")+" sotto scacco!";
- }
- else{
-  status=game.turn()==="w"?
-   "Turno del Bianco":"Turno del Nero";
+ }else{
+  status=game.turn()==="w"?"Turno del Bianco":"Turno del Nero";
  }
 
  document.getElementById("status").textContent=status;
-
  document.getElementById("moves").textContent=
-  game.history().length?
-  game.history().join(" · "):
-  "Nessuna mossa ancora.";
-
+  game.history().length?game.history().join(" · "):"Nessuna mossa ancora.";
  document.getElementById("undo").disabled=history.length===0;
 }
 
@@ -274,9 +203,7 @@ function click(square){
  const piece=game.get(square);
 
  if(selected===null){
-  if(piece&&piece.color===game.turn()){
-   selected=square;
-  }
+  if(piece&&piece.color===game.turn())selected=square;
   render();
   return;
  }
@@ -293,11 +220,7 @@ function click(square){
   return;
  }
 
- const options=game.moves({
-  square:selected,
-  verbose:true
- });
-
+ const options=game.moves({square:selected,verbose:true});
  const candidate=options.filter(m=>m.to===square);
 
  if(candidate.length===0){
@@ -309,19 +232,9 @@ function click(square){
  let promotion="q";
 
  if(candidate.some(m=>m.promotion)){
-  const choice=prompt(
-   "Promozione: q = Donna, r = Torre, b = Alfiere, n = Cavallo",
-   "q"
-  );
-
-  if(choice===null){
-   selected=null;
-   render();
-   return;
-  }
-
+  const choice=prompt("Promozione: q = Donna, r = Torre, b = Alfiere, n = Cavallo","q");
+  if(choice===null){selected=null;render();return;}
   promotion=choice.toLowerCase();
-
   if(!["q","r","b","n"].includes(promotion)){
    alert("Scelta non valida.");
    selected=null;
@@ -332,12 +245,7 @@ function click(square){
 
  history.push(game.fen());
 
- const result=game.move({
-  from:selected,
-  to:square,
-  promotion:promotion
- });
-
+ const result=game.move({from:selected,to:square,promotion:promotion});
  selected=null;
 
  if(!result)history.pop();
@@ -348,37 +256,56 @@ function click(square){
 }
 
 function scoreFromLine(line){
- const cp=line.match(/score cp (-?\d+)/);
- const mate=line.match(/score mate (-?\d+)/);
-
+ const cp=line.match(/\bscore cp (-?\d+)/);
+ const mate=line.match(/\bscore mate (-?\d+)/);
  let score=null;
 
- if(cp){
-  score=Number(cp[1]);
- }else if(mate){
+ if(cp)score=Number(cp[1]);
+ else if(mate){
   const m=Number(mate[1]);
   score=m>0?10000-m*10:-10000-m*10;
  }
 
- if(score!==null&&analysisTurn==="b"){
-  score=-score;
+ if(score!==null&&analysisTurn==="b")score=-score;
+ return score;
+}
+
+function resetTopMoves(){
+ topMoves={};
+ topMovesElement.textContent="Calcolo delle tre migliori mosse...";
+}
+
+function updateTopMoves(number,move,score){
+ topMoves[number]={move:move,score:score};
+
+ let html="<strong>Le 3 migliori mosse:</strong><br>";
+
+ for(let i=1;i<=3;i++){
+  const item=topMoves[i];
+
+  if(item){
+   const value=(item.score/100).toFixed(2);
+   const sign=item.score>0?"+":"";
+   html+=i+"ª: "+item.move+" — "+sign+value+"<br>";
+  }else{
+   html+=i+"ª: in calcolo...<br>";
+  }
  }
 
- return score;
+ topMovesElement.innerHTML=html;
 }
 
 function startPositionAnalysis(){
  analysisMode="position";
  analysisTurn=game.turn();
  currentScore=null;
- topMoves={};
+ resetTopMoves();
 
  evaluation.textContent="Valutazione: calcolo...";
  bestMove.textContent="Mossa migliore: calcolo...";
- topMovesElement.textContent="Calcolo delle tre migliori mosse...";
-
  engineStatus.textContent="Analisi in corso...";
 
+ engine.postMessage("stop");
  engine.postMessage("position fen "+game.fen());
  engine.postMessage("go depth 12");
 }
@@ -404,7 +331,8 @@ function startGameAnalysis(){
    san:move.san,
    color:move.color,
    from:move.from,
-   to:move.to
+   to:move.to,
+   promotion:move.promotion
   });
 
   replay.move({
@@ -423,7 +351,6 @@ function startGameAnalysis(){
 
  qualityResults.textContent="Preparazione dell'analisi...";
  engineStatus.textContent="Analisi della partita in corso...";
-
  evaluateNextPosition();
 }
 
@@ -437,10 +364,9 @@ function evaluateNextPosition(){
  analysisTurn=fen.split(" ")[1];
  currentScore=null;
 
- engineStatus.textContent=
-  "Analisi della partita: posizione "+
-  (gameIndex+1)+" di "+gamePositions.length;
+ engineStatus.textContent="Analisi della partita: posizione "+(gameIndex+1)+" di "+gamePositions.length;
 
+ engine.postMessage("stop");
  engine.postMessage("position fen "+fen);
  engine.postMessage("go depth 12");
 }
@@ -457,7 +383,6 @@ function finishGameAnalysis(){
  bestMove.textContent="Mossa migliore: esegui Analizza posizione per aggiornarla.";
 
  let html="<p><strong>Risultati delle mosse</strong></p>";
-
  let whiteGood=0;
  let blackGood=0;
 
@@ -473,22 +398,11 @@ function finishGameAnalysis(){
    const direction=move.color==="w"?1:-1;
    loss=Math.max(0,(before-after)*direction);
 
-   if(loss<=20){
-    label="Ottima";
-    css="quality-good";
-   }else if(loss<=50){
-    label="Buona";
-    css="quality-good";
-   }else if(loss<=100){
-    label="Imprecisione";
-    css="quality-warning";
-   }else if(loss<=200){
-    label="Errore";
-    css="quality-bad";
-   }else{
-    label="Grave errore";
-    css="quality-bad";
-   }
+   if(loss<=20){label="Ottima";css="quality-good";}
+   else if(loss<=50){label="Buona";css="quality-good";}
+   else if(loss<=100){label="Imprecisione";css="quality-warning";}
+   else if(loss<=200){label="Errore";css="quality-bad";}
+   else{label="Grave errore";css="quality-bad";}
 
    if(loss<=50){
     if(move.color==="w")whiteGood++;
@@ -498,19 +412,14 @@ function finishGameAnalysis(){
 
   const player=move.color==="w"?"Bianco":"Nero";
 
-  html+=
-   '<div><strong>'+player+'</strong> · '+
-   move.san+' — <span class="'+css+'">'+label+
-   '</span> <small>(perdita stimata: '+
+  html+='<div><strong>'+player+'</strong> · '+move.san+
+   ' — <span class="'+css+'">'+label+'</span> <small>(perdita stimata: '+
    (before!==null&&after!==null?loss.toFixed(0)+" cp":"n/d")+
    ')</small></div>';
  });
 
- html+="<hr>";
- html+="<p>Mosse ottime o buone: Bianco "+whiteGood+
-  " · Nero "+blackGood+"</p>";
-
- html+='<p><small>La valutazione è una stima del motore, non un giudizio assoluto. I risultati dipendono dalla profondità di analisi.</small></p>';
+ html+="<hr><p>Mosse ottime o buone: Bianco "+whiteGood+" · Nero "+blackGood+"</p>";
+ html+='<p><small>La valutazione è una stima del motore e dipende dalla profondità di analisi.</small></p>';
 
  qualityResults.innerHTML=html;
 }
@@ -535,11 +444,11 @@ function startEngine(){
    }
 
    if(line.startsWith("info ")){
-    const pvMatch=line.match(/\bmultipv (\d+)/);
+    const pvMatch=line.match(/\bmultipv\s+(\d+)/);
     const number=pvMatch?Number(pvMatch[1]):1;
 
     const score=scoreFromLine(line);
-    const variation=line.match(/\bpv ([a-h][1-8][a-h][1-8][qrbn]?)/);
+    const pvMoves=line.match(/\bpv\s+(.+)/);
 
     if(number===1&&score!==null){
      currentScore=score;
@@ -547,38 +456,20 @@ function startEngine(){
      if(analysisMode==="position"){
       const display=score/100;
       const sign=display>0?"+":"";
-
-      evaluation.textContent=
-       "Valutazione: "+sign+display.toFixed(2);
+      evaluation.textContent="Valutazione: "+sign+display.toFixed(2);
      }
     }
 
-    if(analysisMode==="position"&&score!==null&&variation){
-     topMoves[number]={
-      move:variation[1],
-      score:score
-     };
-
-     let html="<strong>Le 3 migliori mosse:</strong><br>";
-
-     for(let i=1;i<=3;i++){
-      const item=topMoves[i];
-
-      if(item){
-       const value=(item.score/100).toFixed(2);
-       const sign=item.score>0?"+":"";
-
-       html+=i+"ª: "+item.move+
-        " — "+sign+value+"<br>";
-      }
+    if(analysisMode==="position"&&score!==null&&pvMoves){
+     const moves=pvMoves[1].trim().split(/\s+/);
+     if(moves.length>0){
+      updateTopMoves(number,moves[0],score);
      }
-
-     topMovesElement.innerHTML=html;
     }
    }
 
    if(line.startsWith("bestmove ")){
-    const move=line.split(" ")[1];
+    const move=line.split(/\s+/)[1];
 
     if(analysisMode==="game"){
      gameScores.push(currentScore);
@@ -603,8 +494,7 @@ function startEngine(){
   };
 
   engine.onerror=function(){
-   engineStatus.textContent=
-    "Errore nel caricamento di Stockfish.";
+   engineStatus.textContent="Errore nel caricamento di Stockfish.";
    analyzeButton.disabled=true;
    analyzeGameButton.disabled=true;
    analyzing=false;
@@ -613,8 +503,7 @@ function startEngine(){
   engine.postMessage("uci");
 
  }catch(error){
-  engineStatus.textContent=
-   "Impossibile avviare Stockfish.";
+  engineStatus.textContent="Impossibile avviare Stockfish.";
  }
 }
 
@@ -637,7 +526,6 @@ analyzeGameButton.onclick=function(){
 
 document.getElementById("undo").onclick=()=>{
  if(!history.length||analyzing)return;
-
  game.load(history.pop());
  selected=null;
  clearArrow();
@@ -667,5 +555,7 @@ startEngine();
 </script>
 </body>
 </html>
+
+
 
 
