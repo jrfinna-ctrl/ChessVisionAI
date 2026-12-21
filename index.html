@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -54,6 +55,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <div class="controls">
 <button class="action" id="undo">↶ Indietro</button>
 <button class="action primary" id="restart">↻ Ricomincia</button>
+<button class="action primary" id="analyze" disabled>Analizza posizione</button>
 </div>
 </section>
 
@@ -65,7 +67,6 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <section class="panel">
 <strong>ChessVisionAI Analysis</strong>
 <p id="engineStatus">Caricamento motore Stockfish...</p>
-<button class="action primary" id="analyze" disabled>Analizza posizione</button>
 <button class="action" id="analyzeGame" disabled>Analizza partita</button>
 <p id="evaluation">Valutazione: non ancora disponibile</p>
 <p id="bestMove">Mossa migliore: non ancora disponibile</p>
@@ -652,8 +653,3 @@ startEngine();
 </script>
 </body>
 </html>
-
-
-
-
-
