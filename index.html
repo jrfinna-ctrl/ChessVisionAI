@@ -19,14 +19,9 @@ main{max-width:620px;margin:auto;padding:16px}
 .status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
 
 #board{
- display:grid;
- grid-template-columns:repeat(8,1fr);
- width:100%;
- aspect-ratio:1;
- border:3px solid #293744;
- border-radius:4px;
- overflow:hidden;
- position:relative
+ display:grid;grid-template-columns:repeat(8,1fr);
+ width:100%;aspect-ratio:1;border:3px solid #293744;
+ border-radius:4px;overflow:hidden;position:relative
 }
 .square{
  border:0;padding:0;display:flex;align-items:center;
@@ -41,10 +36,8 @@ main{max-width:620px;margin:auto;padding:16px}
  content:"";position:absolute;width:25%;height:25%;
  border-radius:50%;background:#244b2380
 }
-
 .piece{
- display:block;
- font-family:"Apple Symbols","Segoe UI Symbol",serif;
+ display:block;font-family:"Apple Symbols","Segoe UI Symbol",serif;
  font-size:inherit;line-height:1;font-weight:normal;
  font-variant-emoji:text
 }
@@ -57,7 +50,6 @@ main{max-width:620px;margin:auto;padding:16px}
  color:#171717;-webkit-text-fill-color:#171717;
  -webkit-text-stroke:0.5px #000
 }
-
 #arrowLayer{
  position:absolute;inset:0;width:100%;height:100%;
  pointer-events:none;z-index:5
@@ -70,10 +62,9 @@ button.action{
 button.action.primary{background:#81b64c;color:#14200d}
 button.action.mate{background:#8c4caf;color:white}
 button:disabled{opacity:.4}
-
 #powerLevel{
- display:block;width:100%;margin-top:8px;
- padding:12px;border-radius:7px;border:1px solid #526578;
+ display:block;width:100%;margin-top:8px;padding:12px;
+ border-radius:7px;border:1px solid #526578;
  background:#17212b;color:white;font-size:15px
 }
 .power-label{font-size:14px;color:#c6d5e0}
@@ -82,8 +73,7 @@ button:disabled{opacity:.4}
 #topMoves{background:#17212b;padding:12px;border-radius:8px;min-height:70px}
 #mateResult{
  background:#17212b;padding:12px;border-radius:8px;
- color:#d4e0e9;font-size:14px;line-height:1.8;
- overflow-wrap:anywhere
+ color:#d4e0e9;font-size:14px;line-height:1.8;overflow-wrap:anywhere
 }
 #qualityResults{font-size:14px;line-height:1.8;color:#d4e0e9}
 .quality-good{color:#81b64c}
@@ -103,7 +93,6 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <section class="panel">
 <div class="status" id="status">Caricamento...</div>
 <div id="board" aria-label="Scacchiera"></div>
-
 <div class="controls">
 <button class="action" id="undo">↶ Indietro</button>
 <button class="action primary" id="restart">↻ Ricomincia</button>
@@ -125,10 +114,10 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <option value="12">Rapido - Profondità 12</option>
 <option value="18" selected>Potente - Profondità 18</option>
 <option value="22">Massimo - Profondità 22</option>
+<option value="precision">Precisione intelligente - Profondità 18 + verifica</option>
 </select>
 
 <p id="engineStatus">Caricamento motore Stockfish...</p>
-
 <button class="action" id="analyzeGame" disabled>Analizza partita</button>
 
 <p id="evaluation">Valutazione: non ancora disponibile</p>
@@ -147,17 +136,12 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <p style="font-size:13px;color:#aab7c4">
 Cerca una sequenza che permetta al lato che deve muovere di dare matto nel minor numero di mosse, entro il limite di ricerca impostato.
 </p>
-
-<button class="action mate" id="findMate" disabled>
-♛ Cerca matto più veloce
-</button>
-
+<button class="action mate" id="findMate" disabled>♛ Cerca matto più veloce</button>
 <div id="mateResult" style="margin-top:12px">
 La ricerca del matto non è ancora stata avviata.
 </div>
-
 <p style="font-size:12px;color:#aab7c4">
-La ricerca del matto è separata dai livelli Rapido, Potente e Massimo.
+La ricerca del matto è separata dai livelli di analisi.
 </p>
 </section>
 
@@ -166,7 +150,7 @@ La ricerca del matto è separata dai livelli Rapido, Potente e Massimo.
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 1.4 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 1.5 · Gratuito</footer>
 </main>
 
 <script>
@@ -201,12 +185,19 @@ let positionFound=[];
 let positionSearchActive=false;
 let displayedArrows=[];
 
+// Variabili per Precisione intelligente
+let precisionEnabled=false;
+let precisionPhase=null;
+let precisionRootFen=null;
+let precisionRootTurn="w";
+let precisionIndex=0;
+let precisionCandidates=[];
+
 let gamePositions=[];
 let gameMoves=[];
 let gameScores=[];
 let gameIndex=0;
 
-// Variabili per la ricerca del matto
 let mateScore=null;
 let matePV=[];
 const mateLimit=10;
@@ -223,8 +214,17 @@ const qualityResults=document.getElementById("qualityResults");
 const powerLevel=document.getElementById("powerLevel");
 
 powerLevel.onchange=function(){
- analysisDepth=Number(this.value);
- engineStatus.textContent="Potenza selezionata: profondità "+analysisDepth+".";
+ if(this.value==="precision"){
+  analysisDepth=18;
+  engineStatus.textContent="Precisione intelligente selezionata: profondità 18 più verifica delle tre candidate.";
+ }else{
+  analysisDepth=Number(this.value);
+  engineStatus.textContent="Potenza selezionata: profondità "+analysisDepth+".";
+ }
+
+ if(engineReady&&!analyzing&&!searchBusy&&!game.game_over()){
+  automaticAnalysis();
+ }
 };
 
 function updateButtons(){
@@ -238,6 +238,11 @@ function clearArrow(){
  const old=document.getElementById("arrowLayer");
  if(old)old.remove();
  displayedArrows=[];
+}
+
+function clearArrowElement(){
+ const old=document.getElementById("arrowLayer");
+ if(old)old.remove();
 }
 
 function drawArrows(moves){
@@ -286,11 +291,6 @@ function drawArrows(moves){
 
  svg.innerHTML=defs+lines;
  document.getElementById("board").appendChild(svg);
-}
-
-function clearArrowElement(){
- const old=document.getElementById("arrowLayer");
- if(old)old.remove();
 }
 
 function showArrows(moves){
@@ -352,6 +352,9 @@ function render(){
 function requestPositionRefresh(){
  positionFound=[];
  positionSearchActive=false;
+ precisionPhase=null;
+ precisionCandidates=[];
+ precisionIndex=0;
 
  mateScore=null;
  matePV=[];
@@ -482,6 +485,17 @@ function startPositionAnalysis(){
  analysisTurn=game.turn();
  currentScore=null;
 
+ precisionEnabled=powerLevel.value==="precision";
+ precisionPhase=precisionEnabled?"root":null;
+ precisionRootFen=game.fen();
+ precisionRootTurn=game.turn();
+ precisionIndex=0;
+ precisionCandidates=[];
+
+ if(precisionEnabled){
+  analysisDepth=18;
+ }
+
  positionCandidates=game.moves({verbose:true}).map(move=>({
   uci:uciFromMove(move),san:move.san
  }));
@@ -491,8 +505,13 @@ function startPositionAnalysis(){
 
  evaluation.textContent="Valutazione: calcolo...";
  bestMove.textContent="Mossa migliore: calcolo...";
- topMovesElement.textContent="Calcolo delle tre migliori mosse...";
- engineStatus.textContent="Analisi della posizione in corso...";
+ topMovesElement.textContent=precisionEnabled?
+  "Precisione intelligente: ricerca delle prime tre mosse...":
+  "Calcolo delle tre migliori mosse...";
+
+ engineStatus.textContent=precisionEnabled?
+  "Precisione intelligente: prima fase di analisi...":
+  "Analisi della posizione in corso...";
 
  if(positionCandidates.length===0){
   positionSearchActive=false;
@@ -527,7 +546,58 @@ function startNextPositionSearch(){
  engine.postMessage("go depth "+analysisDepth+" searchmoves "+remaining.join(" "));
 }
 
+// Avvia la verifica approfondita di una candidata
+function startNextPrecisionVerification(){
+ if(precisionIndex>=precisionCandidates.length){
+  precisionPhase="done";
+
+  precisionCandidates.sort((a,b)=>b.score-a.score);
+  positionFound=precisionCandidates.slice();
+
+  finishPositionAnalysis();
+  return;
+ }
+
+ const candidate=precisionCandidates[precisionIndex];
+ currentScore=null;
+
+ // Dopo la mossa candidata tocca all'avversario.
+ analysisTurn=precisionRootTurn==="w"?"b":"w";
+
+ topMovesElement.innerHTML=
+  "<strong>Precisione intelligente:</strong><br>"+
+  "Verifica "+(precisionIndex+1)+" di "+precisionCandidates.length+
+  ": "+candidate.san+"<br>"+
+  "Approfondimento a profondità "+(analysisDepth+2)+"...";
+
+ engineStatus.textContent=
+  "Verifica approfondita della mossa "+(precisionIndex+1)+" di "+
+  precisionCandidates.length+"...";
+
+ engine.postMessage(
+  "position fen "+precisionRootFen+" moves "+candidate.uci
+ );
+
+ searchBusy=true;
+ engine.postMessage("go depth "+(analysisDepth+2));
+}
+
 function finishPositionAnalysis(){
+ // Dopo la ricerca iniziale, verifica le tre candidate.
+ if(precisionEnabled&&precisionPhase==="root"&&positionFound.length>0){
+  precisionCandidates=positionFound.map(item=>({
+   uci:item.uci,
+   san:item.san,
+   initialScore:item.score,
+   score:item.score
+  }));
+
+  precisionIndex=0;
+  precisionPhase="verify";
+  startNextPrecisionVerification();
+  return;
+ }
+
  positionSearchActive=false;
  searchBusy=false;
 
@@ -541,8 +611,17 @@ function finishPositionAnalysis(){
 
  updateTopMoves();
  analyzing=false;
+
+ if(precisionEnabled){
+  engineStatus.textContent="Precisione intelligente completata!";
+  topMovesElement.innerHTML=
+   "<strong>Le 3 migliori mosse · verificate:</strong><br>"+
+   topMovesElement.innerHTML.replace("<strong>Le 3 migliori mosse:</strong><br>","");
+ }else{
+  engineStatus.textContent="Analisi completata!";
+ }
+
  updateButtons();
- engineStatus.textContent="Analisi completata!";
 }
 
 function automaticAnalysis(){
@@ -554,7 +633,6 @@ function automaticAnalysis(){
  startPositionAnalysis();
 }
 
-// Converte una sequenza UCI in mosse leggibili
 function convertPVToSAN(fen,pv){
  const replay=new Chess(fen);
  const result=[];
@@ -569,17 +647,12 @@ function convertPVToSAN(fen,pv){
   });
 
   if(!move)break;
-
-  result.push({
-   san:move.san,
-   uci:uci
-  });
+  result.push({san:move.san,uci:uci});
  }
 
  return result;
 }
 
-// Avvia la ricerca del matto
 function startMateSearch(){
  if(!engineReady||analyzing||searchBusy||game.game_over())return;
 
@@ -599,12 +672,9 @@ function startMateSearch(){
 
  engine.postMessage("position fen "+fen);
  searchBusy=true;
-
- // Cerca un matto entro il limite specificato
  engine.postMessage("go mate "+mateLimit);
 }
 
-// Mostra il risultato della ricerca del matto
 function finishMateSearch(bestmove){
  searchBusy=false;
  analyzing=false;
@@ -626,12 +696,10 @@ function finishMateSearch(bestmove){
    bestMove.textContent="Prima mossa per il matto: "+sanLine[0].san+
     " ("+sanLine[0].uci+")";
   }
-
  }else if(mateScore!==null&&mateScore<0){
   mateResult.textContent=
    "Stockfish segnala che il lato al tratto subisce matto in "+
    Math.abs(mateScore)+" mosse. Non è stato trovato un matto forzato per il tuo lato.";
-
  }else{
   mateResult.textContent=
    "Non è stato trovato un matto forzato entro "+mateLimit+
@@ -671,6 +739,7 @@ function startGameAnalysis(){
  analyzing=true;
  pendingAnalysis=false;
  discardCurrentSearch=false;
+ precisionPhase=null;
  updateButtons();
 
  qualityResults.textContent="Preparazione dell'analisi...";
@@ -698,7 +767,6 @@ function finishGameAnalysis(){
  analyzing=false;
  searchBusy=false;
  analysisMode="position";
-
  updateButtons();
 
  engineStatus.textContent="Analisi della partita completata!";
@@ -768,7 +836,6 @@ function startEngine(){
    if(line.startsWith("info ")){
     if(discardCurrentSearch)return;
 
-    // Durante la ricerca del matto salva la distanza e la variante
     if(analysisMode==="mate"){
      const mateMatch=line.match(/\bscore mate (-?\d+)/);
      const pvMatch=line.match(/\bpv (.+)$/);
@@ -786,7 +853,7 @@ function startEngine(){
 
     if(score!==null){
      currentScore=score;
-     if(analysisMode==="position"){
+     if(analysisMode==="position"&&precisionPhase!=="verify"){
       const display=score/100;
       const sign=display>0?"+":"";
       evaluation.textContent="Valutazione: "+sign+display.toFixed(2);
@@ -802,6 +869,7 @@ function startEngine(){
      discardCurrentSearch=false;
      positionSearchActive=false;
      analyzing=false;
+     precisionPhase=null;
 
      if(pendingAnalysis){
       pendingAnalysis=false;
@@ -821,6 +889,22 @@ function startEngine(){
      gameScores.push(currentScore);
      gameIndex++;
      evaluateNextPosition();
+     return;
+    }
+
+    // Fine di una verifica approfondita
+    if(precisionPhase==="verify"){
+     const candidate=precisionCandidates[precisionIndex];
+
+     if(candidate){
+      // Il punteggio ottenuto dopo la mossa è dal punto di vista
+      // dell'avversario: lo invertiamo per valutare chi ha mosso.
+      candidate.score=currentScore===null?
+       candidate.initialScore:-currentScore;
+     }
+
+     precisionIndex++;
+     startNextPrecisionVerification();
      return;
     }
 
@@ -868,6 +952,7 @@ function startEngine(){
    positionSearchActive=false;
    pendingAnalysis=false;
    discardCurrentSearch=false;
+   precisionPhase=null;
   };
 
   engine.postMessage("uci");
