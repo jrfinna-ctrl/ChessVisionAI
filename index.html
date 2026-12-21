@@ -3,13 +3,22 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#17212b">
 <title>ChessVisionAI</title>
 <script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
 
 <style>
 *{box-sizing:border-box}
+
+html,body{
+ touch-action:manipulation;
+ overscroll-behavior:none;
+}
+button,select{
+ touch-action:manipulation;
+}
+
 body{margin:0;background:#17212b;color:#eee;font-family:Arial,sans-serif}
 header{padding:18px;text-align:center;background:#202c38}
 header h1{margin:0;color:#81b64c;font-size:25px}
@@ -185,7 +194,6 @@ let positionFound=[];
 let positionSearchActive=false;
 let displayedArrows=[];
 
-// Variabili per Precisione intelligente
 let precisionEnabled=false;
 let precisionPhase=null;
 let precisionRootFen=null;
@@ -492,9 +500,7 @@ function startPositionAnalysis(){
  precisionIndex=0;
  precisionCandidates=[];
 
- if(precisionEnabled){
-  analysisDepth=18;
- }
+ if(precisionEnabled)analysisDepth=18;
 
  positionCandidates=game.moves({verbose:true}).map(move=>({
   uci:uciFromMove(move),san:move.san
@@ -546,14 +552,11 @@ function startNextPositionSearch(){
  engine.postMessage("go depth "+analysisDepth+" searchmoves "+remaining.join(" "));
 }
 
-// Avvia la verifica approfondita di una candidata
 function startNextPrecisionVerification(){
  if(precisionIndex>=precisionCandidates.length){
   precisionPhase="done";
-
   precisionCandidates.sort((a,b)=>b.score-a.score);
   positionFound=precisionCandidates.slice();
-
   finishPositionAnalysis();
   return;
  }
@@ -561,7 +564,6 @@ function startNextPrecisionVerification(){
  const candidate=precisionCandidates[precisionIndex];
  currentScore=null;
 
- // Dopo la mossa candidata tocca all'avversario.
  analysisTurn=precisionRootTurn==="w"?"b":"w";
 
  topMovesElement.innerHTML=
@@ -583,7 +585,6 @@ function startNextPrecisionVerification(){
 }
 
 function finishPositionAnalysis(){
- // Dopo la ricerca iniziale, verifica le tre candidate.
  if(precisionEnabled&&precisionPhase==="root"&&positionFound.length>0){
   precisionCandidates=positionFound.map(item=>({
    uci:item.uci,
@@ -892,13 +893,10 @@ function startEngine(){
      return;
     }
 
-    // Fine di una verifica approfondita
     if(precisionPhase==="verify"){
      const candidate=precisionCandidates[precisionIndex];
 
      if(candidate){
-      // Il punteggio ottenuto dopo la mossa è dal punto di vista
-      // dell'avversario: lo invertiamo per valutare chi ha mosso.
       candidate.score=currentScore===null?
        candidate.initialScore:-currentScore;
      }
