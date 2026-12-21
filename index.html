@@ -11,15 +11,53 @@
 
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#17212b;color:#eee;font-family:Arial,sans-serif}
-header{padding:18px;text-align:center;background:#202c38}
-header h1{margin:0;color:#81b64c;font-size:25px}
-header p{margin:6px 0 0;color:#aab7c4;font-size:13px}
-main{max-width:620px;margin:auto;padding:16px}
-.panel{background:#202c38;border-radius:12px;padding:14px;margin-bottom:14px}
-.status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
 
-/* Contenitore della scacchiera e della freccia */
+body{
+ margin:0;
+ background:#17212b;
+ color:#eee;
+ font-family:Arial,sans-serif;
+}
+
+header{
+ padding:18px;
+ text-align:center;
+ background:#202c38;
+}
+
+header h1{
+ margin:0;
+ color:#81b64c;
+ font-size:25px;
+}
+
+header p{
+ margin:6px 0 0;
+ color:#aab7c4;
+ font-size:13px;
+}
+
+main{
+ max-width:620px;
+ margin:auto;
+ padding:16px;
+}
+
+.panel{
+ background:#202c38;
+ border-radius:12px;
+ padding:14px;
+ margin-bottom:14px;
+}
+
+.status{
+ color:#c6d5e0;
+ margin-bottom:12px;
+ font-size:14px;
+}
+
+/* Scacchiera */
+
 .board-wrap{
  position:relative;
  width:100%;
@@ -48,9 +86,11 @@ main{max-width:620px;margin:auto;padding:16px}
  cursor:pointer;
  position:relative;
 }
+
 .light{background:#eeeed2}
 .dark{background:#769656}
 .square.selected{background:#f6f669}
+
 .square.target:after{
  content:"";
  position:absolute;
@@ -59,30 +99,53 @@ main{max-width:620px;margin:auto;padding:16px}
  border-radius:50%;
  background:#244b2380;
 }
+
 .piece.white{
  color:#fff;
- text-shadow:1px 2px 2px #222,-1px -1px 1px #222
+ text-shadow:1px 2px 2px #222,-1px -1px 1px #222;
 }
+
 .piece.black{color:#202020}
 
-/* Livello grafico della freccia */
+/* Freccia CSS */
+
 #arrowLayer{
  position:absolute;
  inset:3px;
- width:calc(100% - 6px);
- height:calc(100% - 6px);
  pointer-events:none;
- z-index:10;
+ z-index:20;
  overflow:visible;
 }
+
 #bestArrow{
- stroke:#20a83a;
- stroke-width:10;
- stroke-linecap:round;
- marker-end:url(#arrowHead);
+ position:absolute;
+ height:9px;
+ background:#20a83a;
+ border-radius:10px;
+ transform-origin:0 50%;
+ display:none;
 }
 
-.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+#bestArrow:after{
+ content:"";
+ position:absolute;
+ right:-2px;
+ top:50%;
+ transform:translateY(-50%);
+ width:0;
+ height:0;
+ border-top:13px solid transparent;
+ border-bottom:13px solid transparent;
+ border-left:20px solid #20a83a;
+}
+
+.controls{
+ display:flex;
+ gap:8px;
+ flex-wrap:wrap;
+ margin-top:13px;
+}
+
 button.action{
  background:#354657;
  color:white;
@@ -92,8 +155,14 @@ button.action{
  font-size:14px;
  cursor:pointer;
 }
-button.action.primary{background:#81b64c;color:#14200d}
+
+button.action.primary{
+ background:#81b64c;
+ color:#14200d;
+}
+
 button:disabled{opacity:.4}
+
 #moves{
  min-height:35px;
  line-height:1.9;
@@ -101,51 +170,50 @@ button:disabled{opacity:.4}
  font-size:14px;
  overflow-wrap:anywhere;
 }
-#analysis{color:#aab7c4;font-size:14px;line-height:1.6}
-footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
+
+#analysis{
+ color:#aab7c4;
+ font-size:14px;
+ line-height:1.6;
+}
+
+footer{
+ text-align:center;
+ color:#8293a1;
+ font-size:12px;
+ padding:20px;
+}
 </style>
 </head>
 
 <body>
+
 <header>
 <h1>♟ ChessVisionAI</h1>
 <p>Il tuo laboratorio personale di scacchi</p>
 </header>
 
 <main>
+
 <section class="panel">
+
 <div class="status" id="status">Caricamento...</div>
 
 <div class="board-wrap">
+
  <div id="board" aria-label="Scacchiera"></div>
 
- <svg id="arrowLayer"
-      viewBox="0 0 800 800"
-      preserveAspectRatio="none"
-      aria-hidden="true">
-  <defs>
-   <marker id="arrowHead"
-           markerWidth="12"
-           markerHeight="12"
-           refX="10"
-           refY="6"
-           orient="auto"
-           markerUnits="userSpaceOnUse">
-    <path d="M0,0 L12,6 L0,12 Z" fill="#20a83a"/>
-   </marker>
-  </defs>
+ <div id="arrowLayer">
+  <div id="bestArrow"></div>
+ </div>
 
-  <line id="bestArrow"
-        x1="0" y1="0"
-        x2="0" y2="0"
-        visibility="hidden"/>
- </svg>
 </div>
 
 <div class="controls">
 <button class="action" id="undo">↶ Indietro</button>
 <button class="action primary" id="restart">↻ Ricomincia</button>
 </div>
+
 </section>
 
 <section class="panel">
@@ -154,22 +222,32 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 </section>
 
 <section class="panel">
+
 <strong>ChessVisionAI Analysis</strong>
+
 <p id="engineStatus">Caricamento motore Stockfish...</p>
+
 <button class="action primary" id="analyze" disabled>
 Analizza posizione
 </button>
+
 <p id="evaluation">Valutazione: non ancora disponibile</p>
+
 <p id="bestMove">Mossa migliore: non ancora disponibile</p>
+
 </section>
 
 <footer>ChessVisionAI · Versione 0.4 · Gratuito</footer>
+
 </main>
 
 <script>
+
 if(typeof Chess==="undefined"){
+
  document.getElementById("status").textContent=
  "Errore: libreria scacchi non caricata.";
+
 }else{
 
 const game=new Chess();
@@ -192,58 +270,86 @@ const bestMove=document.getElementById("bestMove");
 const analyzeButton=document.getElementById("analyze");
 
 /* Nasconde la freccia */
+
 function hideBestArrow(){
+
  const arrow=document.getElementById("bestArrow");
 
- if(arrow){
-  arrow.setAttribute("visibility","hidden");
- }
+ arrow.style.display="none";
+
 }
 
-/* Disegna la freccia sulla scacchiera */
-function alert("Freccia: " + move);
- showBestArrow(move){
+/* Disegna la freccia */
+
+function showBestArrow(move){
+
  const arrow=document.getElementById("bestArrow");
 
- if(!arrow||!move||move.length<4)return;
+ if(!move||move.length<4)return;
 
- function coordinate(square){
+ const from=move.slice(0,2);
+ const to=move.slice(2,4);
+
+ function getPosition(square){
+
+  const file=square.charCodeAt(0)-97;
+  const rank=Number(square[1]);
+
   return {
-   x:(square.charCodeAt(0)-97)*100+50,
-   y:(8-Number(square[1]))*100+50
+   x:(file+0.5)*12.5,
+   y:(8-rank+0.5)*12.5
   };
+
  }
 
- const start=coordinate(move.slice(0,2));
- const end=coordinate(move.slice(2,4));
+ const start=getPosition(from);
+ const end=getPosition(to);
 
- arrow.setAttribute("x1",start.x);
- arrow.setAttribute("y1",start.y);
- arrow.setAttribute("x2",end.x);
- arrow.setAttribute("y2",end.y);
- arrow.setAttribute("visibility","visible");
+ const dx=end.x-start.x;
+ const dy=end.y-start.y;
+
+ const length=Math.sqrt(dx*dx+dy*dy);
+ const angle=Math.atan2(dy,dx)*180/Math.PI;
+
+ arrow.style.left=start.x+"%";
+ arrow.style.top=start.y+"%";
+ arrow.style.width=length+"%";
+ arrow.style.transform="translateY(-50%) rotate("+angle+"deg)";
+ arrow.style.display="block";
+
 }
+
+/* Aggiorna la scacchiera */
 
 function render(){
+
  const el=document.getElementById("board");
+
  el.innerHTML="";
 
  const position=game.board();
+
  const legal=selected?
   game.moves({square:selected,verbose:true}):[];
+
  const targets=legal.map(m=>m.to);
 
  position.forEach((row,r)=>{
+
   row.forEach((piece,c)=>{
+
    const square=String.fromCharCode(97+c)+(8-r);
+
    const b=document.createElement("button");
 
    b.className="square "+((r+c)%2?"dark":"light");
 
    if(square===selected)b.classList.add("selected");
+
    if(targets.includes(square))b.classList.add("target");
 
    if(piece){
+
     const symbol=symbols[
      piece.color==="w"?piece.type.toUpperCase():piece.type
     ];
@@ -251,6 +357,7 @@ function render(){
     b.innerHTML='<span class="piece '+
      (piece.color==="w"?"white":"black")+
      '">'+symbol+'</span>';
+
    }
 
    b.setAttribute("aria-label",square);
@@ -258,24 +365,31 @@ function render(){
    b.onclick=()=>click(square);
 
    el.appendChild(b);
+
   });
+
  });
 
  let status;
 
  if(game.in_checkmate()){
+
   status="Scacco matto! "+
    (game.turn()==="w"?"Vince il Nero.":"Vince il Bianco.");
- }
- else if(game.in_draw()){
+
+ }else if(game.in_draw()){
+
   status="Patta!";
- }
- else if(game.in_check()){
+
+ }else if(game.in_check()){
+
   status=(game.turn()==="w"?"Bianco":"Nero")+" sotto scacco!";
- }
- else{
+
+ }else{
+
   status=game.turn()==="w"?
    "Turno del Bianco":"Turno del Nero";
+
  }
 
  document.getElementById("status").textContent=status;
@@ -286,31 +400,42 @@ function render(){
   "Nessuna mossa ancora.";
 
  document.getElementById("undo").disabled=history.length===0;
+
 }
 
+/* Gestione delle mosse */
+
 function click(square){
+
  if(game.game_over())return;
 
  const piece=game.get(square);
 
  if(selected===null){
+
   if(piece&&piece.color===game.turn()){
    selected=square;
   }
+
   render();
   return;
+
  }
 
  if(selected===square){
+
   selected=null;
   render();
   return;
+
  }
 
  if(piece&&piece.color===game.turn()){
+
   selected=square;
   render();
   return;
+
  }
 
  const options=game.moves({
@@ -321,33 +446,41 @@ function click(square){
  const candidate=options.filter(m=>m.to===square);
 
  if(candidate.length===0){
+
   selected=null;
   render();
   return;
+
  }
 
  let promotion="q";
 
  if(candidate.some(m=>m.promotion)){
+
   const choice=prompt(
    "Promozione: q = Donna, r = Torre, b = Alfiere, n = Cavallo",
    "q"
   );
 
   if(choice===null){
+
    selected=null;
    render();
    return;
+
   }
 
   promotion=choice.toLowerCase();
 
   if(!["q","r","b","n"].includes(promotion)){
+
    alert("Scelta non valida.");
    selected=null;
    render();
    return;
+
   }
+
  }
 
  history.push(game.fen());
@@ -361,36 +494,55 @@ function click(square){
  selected=null;
 
  if(!result){
+
   history.pop();
+
  }else{
+
   hideBestArrow();
+
  }
 
  render();
+
 }
 
+/* Avvio Stockfish */
+
 function startEngine(){
+
  try{
+
   engine=new Worker("stockfish-19-lite-single.js");
 
   engine.onmessage=function(event){
+
    const line=String(event.data);
 
    if(line==="uciok"){
+
     engine.postMessage("isready");
+
    }
 
    if(line==="readyok"){
+
     engineReady=true;
+
     engineStatus.textContent="Stockfish pronto!";
+
     analyzeButton.disabled=false;
+
    }
 
    if(line.startsWith("info ")){
+
     const cp=line.match(/score cp (-?\d+)/);
+
     const mate=line.match(/score mate (-?\d+)/);
 
     if(cp){
+
      let score=Number(cp[1])/100;
 
      if(analysisTurn==="b")score=-score;
@@ -399,54 +551,79 @@ function startEngine(){
 
      evaluation.textContent=
       "Valutazione: "+sign+score.toFixed(2);
+
     }
 
     if(mate){
+
      let moves=Number(mate[1]);
 
      if(analysisTurn==="b")moves=-moves;
 
      evaluation.textContent=
       "Valutazione: matto in "+moves;
+
     }
+
    }
 
    if(line.startsWith("bestmove ")){
+
     const move=line.split(" ")[1];
 
     if(move==="(none)"||move==="0000"){
+
      bestMove.textContent=
       "Mossa migliore: nessuna mossa disponibile.";
+
      hideBestArrow();
+
     }else{
+
      bestMove.textContent="Mossa migliore: "+move;
+
      showBestArrow(move);
+
     }
 
     analyzing=false;
+
     analyzeButton.disabled=!engineReady;
+
     engineStatus.textContent="Analisi completata!";
+
    }
+
   };
 
   engine.onerror=function(){
+
    engineStatus.textContent=
     "Errore nel caricamento di Stockfish.";
+
    analyzeButton.disabled=true;
+
   };
 
   engine.postMessage("uci");
 
  }catch(error){
+
   engineStatus.textContent=
    "Impossibile avviare Stockfish.";
+
  }
+
 }
 
+/* Pulsante analisi */
+
 analyzeButton.onclick=function(){
+
  if(!engineReady||analyzing)return;
 
  analyzing=true;
+
  analyzeButton.disabled=true;
 
  hideBestArrow();
@@ -454,40 +631,60 @@ analyzeButton.onclick=function(){
  analysisTurn=game.turn();
 
  engineStatus.textContent="Analisi in corso...";
+
  evaluation.textContent="Valutazione: calcolo...";
+
  bestMove.textContent="Mossa migliore: calcolo...";
 
  engine.postMessage("stop");
+
  engine.postMessage("position fen "+game.fen());
+
  engine.postMessage("go depth 12");
+
 };
 
+/* Annulla mossa */
+
 document.getElementById("undo").onclick=()=>{
+
  if(!history.length)return;
 
  game.load(history.pop());
+
  selected=null;
+
  hideBestArrow();
+
  render();
+
 };
 
+/* Ricomincia partita */
+
 document.getElementById("restart").onclick=()=>{
+
  game.reset();
+
  history=[];
+
  selected=null;
+
  hideBestArrow();
+
  render();
+
 };
 
 render();
+
 startEngine();
 
 }
+
 </script>
+
 </body>
 </html>
-
-
-
 
 
