@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#17212b">
 <title>ChessVisionAI</title>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -46,6 +46,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <section class="panel">
 <div class="status" id="status">Caricamento...</div>
 <div id="board" aria-label="Scacchiera"></div>
+
 <div class="controls">
 <button class="action" id="undo">↶ Indietro</button>
 <button class="action primary" id="restart">↻ Ricomincia</button>
@@ -59,16 +60,21 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 
 <section class="panel">
 <strong>ChessVisionAI Analysis</strong>
-<p id="analysis">Regole degli scacchi collegate. Il motore Stockfish sarà aggiunto in seguito.</p>
+<p id="engineStatus">Caricamento motore Stockfish...</p>
+<button class="action primary" id="analyze" disabled>
+Analizza posizione
+</button>
+<p id="evaluation">Valutazione: non ancora disponibile</p>
+<p id="bestMove">Mossa migliore: non ancora disponibile</p>
 </section>
 
-<footer>ChessVisionAI · Versione 0.3 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 0.4 · Gratuito</footer>
 </main>
 
 <script>
 if(typeof Chess==="undefined"){
  document.getElementById("status").textContent=
- "Errore: libreria scacchi non caricata. Controlla Internet.";
+ "Errore: libreria scacchi non caricata.";
 }else{
 
 const game=new Chess();
@@ -80,6 +86,15 @@ const symbols={
 
 let selected=null;
 let history=[];
+let engine=null;
+let engineReady=false;
+let analyzing=false;
+let analysisTurn="w";
+
+const engineStatus=document.getElementById("engineStatus");
+const evaluation=document.getElementById("evaluation");
+const bestMove=document.getElementById("bestMove");
+const analyzeButton=document.getElementById("analyze");
 
 function render(){
  const el=document.getElementById("board");
@@ -131,7 +146,8 @@ function render(){
   status=(game.turn()==="w"?"Bianco":"Nero")+" sotto scacco!";
  }
  else{
-  status=game.turn()==="w"?"Turno del Bianco":"Turno del Nero";
+  status=game.turn()==="w"?
+   "Turno del Bianco":"Turno del Nero";
  }
 
  document.getElementById("status").textContent=status;
@@ -221,6 +237,94 @@ function click(square){
  render();
 }
 
+function startEngine(){
+ try{
+  engine=new Worker("stockfish-19-lite-single.js");
+
+  engine.onmessage=function(event){
+   const line=String(event.data);
+
+   if(line==="uciok"){
+    engine.postMessage("isready");
+   }
+
+   if(line==="readyok"){
+    engineReady=true;
+    engineStatus.textContent="Stockfish pronto!";
+    analyzeButton.disabled=false;
+   }
+
+   if(line.startsWith("info ")){
+    const cp=line.match(/score cp (-?\d+)/);
+    const mate=line.match(/score mate (-?\d+)/);
+
+    if(cp){
+     let score=Number(cp[1])/100;
+
+     if(analysisTurn==="b")score=-score;
+
+     const sign=score>0?"+":"";
+
+     evaluation.textContent=
+      "Valutazione: "+sign+score.toFixed(2);
+    }
+
+    if(mate){
+     let moves=Number(mate[1]);
+
+     if(analysisTurn==="b")moves=-moves;
+
+     evaluation.textContent=
+      "Valutazione: matto in "+moves;
+    }
+   }
+
+   if(line.startsWith("bestmove ")){
+    const move=line.split(" ")[1];
+
+    if(move==="(none)"||move==="0000"){
+     bestMove.textContent="Mossa migliore: nessuna mossa disponibile.";
+    }else{
+     bestMove.textContent="Mossa migliore: "+move;
+    }
+
+    analyzing=false;
+    analyzeButton.disabled=!engineReady;
+    engineStatus.textContent="Analisi completata!";
+   }
+  };
+
+  engine.onerror=function(){
+   engineStatus.textContent=
+    "Errore nel caricamento di Stockfish.";
+   analyzeButton.disabled=true;
+  };
+
+  engine.postMessage("uci");
+
+ }catch(error){
+  engineStatus.textContent=
+   "Impossibile avviare Stockfish.";
+ }
+}
+
+analyzeButton.onclick=function(){
+ if(!engineReady||analyzing)return;
+
+ analyzing=true;
+ analyzeButton.disabled=true;
+
+ analysisTurn=game.turn();
+
+ engineStatus.textContent="Analisi in corso...";
+ evaluation.textContent="Valutazione: calcolo...";
+ bestMove.textContent="Mossa migliore: calcolo...";
+
+ engine.postMessage("stop");
+ engine.postMessage("position fen "+game.fen());
+ engine.postMessage("go depth 12");
+};
+
 document.getElementById("undo").onclick=()=>{
  if(!history.length)return;
 
@@ -237,9 +341,12 @@ document.getElementById("restart").onclick=()=>{
 };
 
 render();
+startEngine();
 
 }
 </script>
 </body>
 </html>
+
+
 
