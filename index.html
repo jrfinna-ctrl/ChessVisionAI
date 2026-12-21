@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -19,19 +18,89 @@ header p{margin:6px 0 0;color:#aab7c4;font-size:13px}
 main{max-width:620px;margin:auto;padding:16px}
 .panel{background:#202c38;border-radius:12px;padding:14px;margin-bottom:14px}
 .status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
-#board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:3px solid #293744;border-radius:4px;overflow:hidden}
-.square{border:0;padding:0;display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:clamp(25px,9vw,54px);cursor:pointer;position:relative}
+
+/* Contenitore della scacchiera e della freccia */
+.board-wrap{
+ position:relative;
+ width:100%;
+ aspect-ratio:1;
+}
+
+#board{
+ display:grid;
+ grid-template-columns:repeat(8,1fr);
+ width:100%;
+ height:100%;
+ border:3px solid #293744;
+ border-radius:4px;
+ overflow:hidden;
+ position:relative;
+}
+
+.square{
+ border:0;
+ padding:0;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ aspect-ratio:1;
+ font-size:clamp(25px,9vw,54px);
+ cursor:pointer;
+ position:relative;
+}
 .light{background:#eeeed2}
 .dark{background:#769656}
 .square.selected{background:#f6f669}
-.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#244b2380}
-.piece.white{color:#fff;text-shadow:1px 2px 2px #222,-1px -1px 1px #222}
+.square.target:after{
+ content:"";
+ position:absolute;
+ width:25%;
+ height:25%;
+ border-radius:50%;
+ background:#244b2380;
+}
+.piece.white{
+ color:#fff;
+ text-shadow:1px 2px 2px #222,-1px -1px 1px #222
+}
 .piece.black{color:#202020}
+
+/* Livello grafico della freccia */
+#arrowLayer{
+ position:absolute;
+ inset:3px;
+ width:calc(100% - 6px);
+ height:calc(100% - 6px);
+ pointer-events:none;
+ z-index:10;
+ overflow:visible;
+}
+#bestArrow{
+ stroke:#20a83a;
+ stroke-width:10;
+ stroke-linecap:round;
+ marker-end:url(#arrowHead);
+}
+
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
-button.action{background:#354657;color:white;border:0;border-radius:7px;padding:11px 14px;font-size:14px;cursor:pointer}
+button.action{
+ background:#354657;
+ color:white;
+ border:0;
+ border-radius:7px;
+ padding:11px 14px;
+ font-size:14px;
+ cursor:pointer;
+}
 button.action.primary{background:#81b64c;color:#14200d}
 button:disabled{opacity:.4}
-#moves{min-height:35px;line-height:1.9;color:#d4e0e9;font-size:14px;overflow-wrap:anywhere}
+#moves{
+ min-height:35px;
+ line-height:1.9;
+ color:#d4e0e9;
+ font-size:14px;
+ overflow-wrap:anywhere;
+}
 #analysis{color:#aab7c4;font-size:14px;line-height:1.6}
 footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 </style>
@@ -46,7 +115,32 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <main>
 <section class="panel">
 <div class="status" id="status">Caricamento...</div>
-<div id="board" aria-label="Scacchiera"></div>
+
+<div class="board-wrap">
+ <div id="board" aria-label="Scacchiera"></div>
+
+ <svg id="arrowLayer"
+      viewBox="0 0 800 800"
+      preserveAspectRatio="none"
+      aria-hidden="true">
+  <defs>
+   <marker id="arrowHead"
+           markerWidth="12"
+           markerHeight="12"
+           refX="10"
+           refY="6"
+           orient="auto"
+           markerUnits="userSpaceOnUse">
+    <path d="M0,0 L12,6 L0,12 Z" fill="#20a83a"/>
+   </marker>
+  </defs>
+
+  <line id="bestArrow"
+        x1="0" y1="0"
+        x2="0" y2="0"
+        visibility="hidden"/>
+ </svg>
+</div>
 
 <div class="controls">
 <button class="action" id="undo">↶ Indietro</button>
@@ -96,6 +190,38 @@ const engineStatus=document.getElementById("engineStatus");
 const evaluation=document.getElementById("evaluation");
 const bestMove=document.getElementById("bestMove");
 const analyzeButton=document.getElementById("analyze");
+
+/* Nasconde la freccia */
+function hideBestArrow(){
+ const arrow=document.getElementById("bestArrow");
+
+ if(arrow){
+  arrow.setAttribute("visibility","hidden");
+ }
+}
+
+/* Disegna la freccia sulla scacchiera */
+function showBestArrow(move){
+ const arrow=document.getElementById("bestArrow");
+
+ if(!arrow||!move||move.length<4)return;
+
+ function coordinate(square){
+  return {
+   x:(square.charCodeAt(0)-97)*100+50,
+   y:(8-Number(square[1]))*100+50
+  };
+ }
+
+ const start=coordinate(move.slice(0,2));
+ const end=coordinate(move.slice(2,4));
+
+ arrow.setAttribute("x1",start.x);
+ arrow.setAttribute("y1",start.y);
+ arrow.setAttribute("x2",end.x);
+ arrow.setAttribute("y2",end.y);
+ arrow.setAttribute("visibility","visible");
+}
 
 function render(){
  const el=document.getElementById("board");
@@ -233,7 +359,11 @@ function click(square){
 
  selected=null;
 
- if(!result)history.pop();
+ if(!result){
+  history.pop();
+ }else{
+  hideBestArrow();
+ }
 
  render();
 }
@@ -284,9 +414,12 @@ function startEngine(){
     const move=line.split(" ")[1];
 
     if(move==="(none)"||move==="0000"){
-     bestMove.textContent="Mossa migliore: nessuna mossa disponibile.";
+     bestMove.textContent=
+      "Mossa migliore: nessuna mossa disponibile.";
+     hideBestArrow();
     }else{
      bestMove.textContent="Mossa migliore: "+move;
+     showBestArrow(move);
     }
 
     analyzing=false;
@@ -315,6 +448,8 @@ analyzeButton.onclick=function(){
  analyzing=true;
  analyzeButton.disabled=true;
 
+ hideBestArrow();
+
  analysisTurn=game.turn();
 
  engineStatus.textContent="Analisi in corso...";
@@ -331,6 +466,7 @@ document.getElementById("undo").onclick=()=>{
 
  game.load(history.pop());
  selected=null;
+ hideBestArrow();
  render();
 };
 
@@ -338,6 +474,7 @@ document.getElementById("restart").onclick=()=>{
  game.reset();
  history=[];
  selected=null;
+ hideBestArrow();
  render();
 };
 
@@ -348,5 +485,8 @@ startEngine();
 </script>
 </body>
 </html>
+
+
+
 
 
