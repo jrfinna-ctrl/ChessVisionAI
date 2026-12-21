@@ -17,13 +17,75 @@ header p{margin:6px 0 0;color:#aab7c4;font-size:13px}
 main{max-width:620px;margin:auto;padding:16px}
 .panel{background:#202c38;border-radius:12px;padding:14px;margin-bottom:14px}
 .status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
-#board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:3px solid #293744;border-radius:4px;overflow:hidden;position:relative}
-.square{border:0;padding:0;display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:clamp(25px,9vw,54px);cursor:pointer;position:relative}
+
+#board{
+ display:grid;
+ grid-template-columns:repeat(8,1fr);
+ width:100%;
+ aspect-ratio:1;
+ border:3px solid #293744;
+ border-radius:4px;
+ overflow:hidden;
+ position:relative
+}
+
+.square{
+ border:0;
+ padding:0;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ aspect-ratio:1;
+ font-size:clamp(25px,9vw,54px);
+ cursor:pointer;
+ position:relative
+}
+
 .light{background:#eeeed2}
 .dark{background:#769656}
 .square.selected{background:#f6f669}
-.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#244b2380}
-#arrowLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+
+.square.target:after{
+ content:"";
+ position:absolute;
+ width:25%;
+ height:25%;
+ border-radius:50%;
+ background:#244b2380
+}
+
+/* Nuovo stile uniforme dei pezzi */
+.piece{
+ display:block;
+ font-family:"Apple Symbols","Segoe UI Symbol",serif;
+ font-size:inherit;
+ line-height:1;
+ font-weight:normal;
+ font-variant-emoji:text;
+}
+
+.piece.white{
+ color:#fff;
+ -webkit-text-fill-color:#fff;
+ -webkit-text-stroke:1.4px #171717;
+ text-shadow:0 1px 2px #171717;
+}
+
+.piece.black{
+ color:#171717;
+ -webkit-text-fill-color:#171717;
+ -webkit-text-stroke:0.5px #000;
+}
+
+#arrowLayer{
+ position:absolute;
+ inset:0;
+ width:100%;
+ height:100%;
+ pointer-events:none;
+ z-index:5
+}
+
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
 button.action{background:#354657;color:white;border:0;border-radius:7px;padding:11px 14px;font-size:14px;cursor:pointer}
 button.action.primary{background:#81b64c;color:#14200d}
@@ -93,7 +155,7 @@ if(typeof Chess==="undefined"){
 const game=new Chess();
 
 const symbols={
- K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",
+ K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟",
  k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"
 };
 
@@ -115,7 +177,6 @@ let positionCandidates=[];
 let positionFound=[];
 let positionSearchActive=false;
 
-// Conserva le frecce anche quando la scacchiera viene ridisegnata.
 let displayedArrows=[];
 
 let gamePositions=[];
@@ -254,14 +315,12 @@ function render(){
   game.history().length?game.history().join(" · "):"Nessuna mossa ancora.";
  document.getElementById("undo").disabled=history.length===0;
 
- // Ridisegna le frecce dopo aver ricreato le caselle.
  if(displayedArrows.length>0){
   drawArrows(displayedArrows);
  }
 }
 
 function requestPositionRefresh(){
- // Non cancellare le frecce: restano visibili durante il calcolo.
  positionFound=[];
  positionSearchActive=false;
 
@@ -480,7 +539,6 @@ function automaticAnalysis(){
  analyzeButton.disabled=true;
  analyzeGameButton.disabled=true;
 
- // Non cancelliamo le frecce precedenti durante il calcolo.
  startPositionAnalysis();
 }
 
