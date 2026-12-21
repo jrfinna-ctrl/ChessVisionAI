@@ -1,6 +1,4 @@
 
-
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -84,7 +82,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 1.1 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 1.2 · Gratuito</footer>
 </main>
 
 <script>
@@ -108,6 +106,11 @@ let analyzing=false;
 let analysisTurn="w";
 let analysisMode="position";
 let currentScore=null;
+
+// Stato della ricerca Stockfish
+let searchBusy=false;
+let discardCurrentSearch=false;
+let pendingAnalysis=false;
 
 let positionCandidates=[];
 let positionFound=[];
@@ -238,8 +241,48 @@ function render(){
  document.getElementById("undo").disabled=history.length===0;
 }
 
+// Richiede una nuova analisi della posizione corrente.
+// Se Stockfish sta ancora lavorando, interrompe la ricerca
+// e aspetta il suo bestmove prima di iniziare quella nuova.
+function requestPositionRefresh(){
+ clearArrow();
+
+ positionFound=[];
+ positionSearchActive=false;
+
+ evaluation.textContent="Valutazione: in attesa della nuova analisi...";
+ bestMove.textContent="Mossa migliore: in calcolo...";
+ topMovesElement.textContent="Nuova posizione: analisi in preparazione...";
+
+ if(!engineReady||game.game_over()){
+  analyzing=false;
+  pendingAnalysis=false;
+
+  if(game.game_over()){
+   topMovesElement.textContent="Partita terminata: nessuna nuova mossa da analizzare.";
+   bestMove.textContent="Mossa migliore: nessuna mossa disponibile.";
+  }
+
+  return;
+ }
+
+ pendingAnalysis=true;
+
+ if(searchBusy){
+  discardCurrentSearch=true;
+  engine.postMessage("stop");
+  engineStatus.textContent="Aggiornamento della posizione...";
+  return;
+ }
+
+ pendingAnalysis=false;
+ automaticAnalysis();
+}
+
 function click(square){
- if(game.game_over()||analyzing)return;
+ // Durante l'analisi della partita manteniamo bloccate le mosse,
+ // ma durante l'analisi automatica della posizione sono consentite.
+ if(game.game_over()||(analyzing&&analysisMode==="game"))return;
 
  const piece=game.get(square);
 
@@ -291,13 +334,11 @@ function click(square){
 
  if(!result)history.pop();
 
- clearArrow();
- topMovesElement.textContent="Preparazione della nuova analisi...";
  qualityResults.textContent="Analizza nuovamente la partita per aggiornare i giudizi.";
  render();
 
- // Analisi automatica della nuova posizione
- automaticAnalysis();
+ // La mossa viene eseguita subito, anche se Stockfish sta analizzando.
+ requestPositionRefresh();
 }
 
 function scoreFromLine(line){
@@ -359,6 +400,7 @@ function startPositionAnalysis(){
  if(positionCandidates.length===0){
   positionSearchActive=false;
   analyzing=false;
+  searchBusy=false;
   bestMove.textContent="Mossa migliore: nessuna mossa disponibile.";
   topMovesElement.textContent="Non ci sono mosse legali.";
   engineStatus.textContent="Analisi completata!";
@@ -390,11 +432,14 @@ function startNextPositionSearch(){
  updateTopMoves();
 
  engine.postMessage("position fen "+game.fen());
+
+ searchBusy=true;
  engine.postMessage("go depth 12 searchmoves "+remaining.join(" "));
 }
 
 function finishPositionAnalysis(){
  positionSearchActive=false;
+ searchBusy=false;
 
  if(positionFound.length>0){
   const first=positionFound[0];
@@ -410,11 +455,14 @@ function finishPositionAnalysis(){
  engineStatus.textContent="Analisi completata!";
 }
 
-// Avvia automaticamente Stockfish sulla posizione corrente
+// Analisi automatica della posizione corrente
 function automaticAnalysis(){
- if(!engineReady||analyzing||game.game_over())return;
+ if(!engineReady||analyzing||game.game_over()||searchBusy)return;
 
  analyzing=true;
+ pendingAnalysis=false;
+ discardCurrentSearch=false;
+
  analyzeButton.disabled=true;
  analyzeGameButton.disabled=true;
 
@@ -458,6 +506,9 @@ function startGameAnalysis(){
 
  analysisMode="game";
  analyzing=true;
+ pendingAnalysis=false;
+ discardCurrentSearch=false;
+
  analyzeButton.disabled=true;
  analyzeGameButton.disabled=true;
 
@@ -479,11 +530,14 @@ function evaluateNextPosition(){
  engineStatus.textContent="Analisi della partita: posizione "+(gameIndex+1)+" di "+gamePositions.length;
 
  engine.postMessage("position fen "+fen);
+
+ searchBusy=true;
  engine.postMessage("go depth 12");
 }
 
 function finishGameAnalysis(){
  analyzing=false;
+ searchBusy=false;
  analysisMode="position";
 
  analyzeButton.disabled=!engineReady;
@@ -560,6 +614,9 @@ function startEngine(){
    }
 
    if(line.startsWith("info ")){
+    // Ignora i risultati della ricerca interrotta
+    if(discardCurrentSearch)return;
+
     const score=scoreFromLine(line);
 
     if(score!==null){
@@ -575,6 +632,24 @@ function startEngine(){
 
    if(line.startsWith("bestmove ")){
     const move=line.split(/\s+/)[1];
+
+    // La ricerca precedente è terminata.
+    searchBusy=false;
+
+    // Se era stata richiesta una nuova posizione,
+    // scartiamo completamente il risultato precedente.
+    if(discardCurrentSearch){
+     discardCurrentSearch=false;
+     positionSearchActive=false;
+     analyzing=false;
+
+     if(pendingAnalysis){
+      pendingAnalysis=false;
+      automaticAnalysis();
+     }
+
+     return;
+    }
 
     if(analysisMode==="game"){
      gameScores.push(currentScore);
@@ -625,7 +700,10 @@ function startEngine(){
    analyzeButton.disabled=true;
    analyzeGameButton.disabled=true;
    analyzing=false;
+   searchBusy=false;
    positionSearchActive=false;
+   pendingAnalysis=false;
+   discardCurrentSearch=false;
   };
 
   engine.postMessage("uci");
@@ -636,18 +714,19 @@ function startEngine(){
 }
 
 analyzeButton.onclick=function(){
- if(!engineReady||analyzing)return;
+ if(!engineReady||analyzing||searchBusy)return;
  automaticAnalysis();
 };
 
 analyzeGameButton.onclick=function(){
- if(!engineReady||analyzing)return;
+ if(!engineReady||analyzing||searchBusy)return;
  clearArrow();
  startGameAnalysis();
 };
 
 document.getElementById("flipBoard").onclick=()=>{
- if(analyzing)return;
+ // Durante l'analisi della partita non cambiamo orientamento.
+ if(analyzing&&analysisMode==="game")return;
 
  boardFlipped=!boardFlipped;
  selected=null;
@@ -660,19 +739,17 @@ document.getElementById("flipBoard").onclick=()=>{
 };
 
 document.getElementById("undo").onclick=()=>{
- if(!history.length||analyzing)return;
+ if(!history.length||(analyzing&&analysisMode==="game"))return;
 
  game.load(history.pop());
  selected=null;
- clearArrow();
- topMovesElement.textContent="Preparazione della nuova analisi...";
  render();
 
- automaticAnalysis();
+ requestPositionRefresh();
 };
 
 document.getElementById("restart").onclick=()=>{
- if(analyzing)return;
+ if(analyzing&&analysisMode==="game")return;
 
  game.reset();
  history=[];
@@ -685,7 +762,7 @@ document.getElementById("restart").onclick=()=>{
  topMovesElement.textContent="Preparazione della nuova analisi...";
 
  render();
- automaticAnalysis();
+ requestPositionRefresh();
 };
 
 render();
@@ -695,4 +772,3 @@ startEngine();
 </script>
 </body>
 </html>
-
