@@ -25,8 +25,6 @@ main{max-width:620px;margin:auto;padding:16px}
 .dark{background:#769656}
 .square.selected{background:#f6f669}
 .square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#244b2380}
-.piece.white{color:#fff;text-shadow:1px 2px 2px #222,-1px -1px 1px #222}
-.piece.black{color:#202020}
 #arrowLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
 button.action{background:#354657;color:white;border:0;border-radius:7px;padding:11px 14px;font-size:14px;cursor:pointer}
@@ -86,7 +84,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 1.0 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 1.1 · Gratuito</footer>
 </main>
 
 <script>
@@ -294,9 +292,12 @@ function click(square){
  if(!result)history.pop();
 
  clearArrow();
- topMovesElement.textContent="Analizza la posizione per vedere le tre migliori mosse.";
+ topMovesElement.textContent="Preparazione della nuova analisi...";
  qualityResults.textContent="Analizza nuovamente la partita per aggiornare i giudizi.";
  render();
+
+ // Analisi automatica della nuova posizione
+ automaticAnalysis();
 }
 
 function scoreFromLine(line){
@@ -407,6 +408,18 @@ function finishPositionAnalysis(){
  analyzeButton.disabled=!engineReady;
  analyzeGameButton.disabled=!engineReady;
  engineStatus.textContent="Analisi completata!";
+}
+
+// Avvia automaticamente Stockfish sulla posizione corrente
+function automaticAnalysis(){
+ if(!engineReady||analyzing||game.game_over())return;
+
+ analyzing=true;
+ analyzeButton.disabled=true;
+ analyzeGameButton.disabled=true;
+
+ clearArrow();
+ startPositionAnalysis();
 }
 
 function startGameAnalysis(){
@@ -520,6 +533,9 @@ function finishGameAnalysis(){
  html+='<p><small>La valutazione è una stima del motore e dipende dalla profondità di analisi.</small></p>';
 
  qualityResults.innerHTML=html;
+
+ // Dopo l'analisi della partita, torna alle analisi automatiche
+ automaticAnalysis();
 }
 
 function startEngine(){
@@ -538,6 +554,9 @@ function startEngine(){
     engineStatus.textContent="Stockfish pronto!";
     analyzeButton.disabled=false;
     analyzeGameButton.disabled=false;
+
+    // Prima analisi automatica all'apertura
+    automaticAnalysis();
    }
 
    if(line.startsWith("info ")){
@@ -618,13 +637,7 @@ function startEngine(){
 
 analyzeButton.onclick=function(){
  if(!engineReady||analyzing)return;
-
- analyzing=true;
- analyzeButton.disabled=true;
- analyzeGameButton.disabled=true;
-
- clearArrow();
- startPositionAnalysis();
+ automaticAnalysis();
 };
 
 analyzeGameButton.onclick=function(){
@@ -638,17 +651,24 @@ document.getElementById("flipBoard").onclick=()=>{
 
  boardFlipped=!boardFlipped;
  selected=null;
- clearArrow();
  render();
+
+ // Ridisegna le frecce con il nuovo orientamento
+ if(positionFound.length>0){
+  showArrows(positionFound);
+ }
 };
 
 document.getElementById("undo").onclick=()=>{
  if(!history.length||analyzing)return;
+
  game.load(history.pop());
  selected=null;
  clearArrow();
- topMovesElement.textContent="Analizza la posizione per vedere le tre migliori mosse.";
+ topMovesElement.textContent="Preparazione della nuova analisi...";
  render();
+
+ automaticAnalysis();
 };
 
 document.getElementById("restart").onclick=()=>{
@@ -662,9 +682,10 @@ document.getElementById("restart").onclick=()=>{
  qualityResults.textContent="Non hai ancora analizzato la partita.";
  evaluation.textContent="Valutazione: non ancora disponibile";
  bestMove.textContent="Mossa migliore: non ancora disponibile";
- topMovesElement.textContent="Le 3 migliori mosse: non ancora disponibili";
+ topMovesElement.textContent="Preparazione della nuova analisi...";
 
  render();
+ automaticAnalysis();
 };
 
 render();
@@ -674,3 +695,4 @@ startEngine();
 </script>
 </body>
 </html>
+
