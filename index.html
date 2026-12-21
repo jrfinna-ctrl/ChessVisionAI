@@ -26,7 +26,7 @@ main{max-width:620px;margin:auto;padding:16px}
  border:3px solid #293744;
  border-radius:4px;
  overflow:hidden;
- position:relative;
+ position:relative
 }
 .square{
  border:0;padding:0;
@@ -57,7 +57,8 @@ button.action.primary{background:#81b64c;color:#14200d}
 button:disabled{opacity:.4}
 #moves{min-height:35px;line-height:1.9;color:#d4e0e9;font-size:14px;overflow-wrap:anywhere}
 #analysis{color:#aab7c4;font-size:14px;line-height:1.6}
-#evaluation,#bestMove{color:#d4e0e9;font-size:14px;line-height:1.5}
+#evaluation,#bestMove,#topMoves{color:#d4e0e9;font-size:14px;line-height:1.6}
+#topMoves{background:#17212b;padding:10px;border-radius:8px}
 #qualityResults{font-size:14px;line-height:1.8;color:#d4e0e9}
 .quality-good{color:#81b64c}
 .quality-warning{color:#e5c454}
@@ -102,6 +103,7 @@ Analizza partita
 
 <p id="evaluation">Valutazione: non ancora disponibile</p>
 <p id="bestMove">Mossa migliore: non ancora disponibile</p>
+<p id="topMoves">Le 3 migliori mosse: non ancora disponibili</p>
 </section>
 
 <section class="panel">
@@ -111,7 +113,7 @@ Non hai ancora analizzato la partita.
 </div>
 </section>
 
-<footer>ChessVisionAI · Versione 0.5 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 0.6 · Gratuito</footer>
 </main>
 
 <script>
@@ -135,6 +137,7 @@ let analyzing=false;
 let analysisTurn="w";
 let analysisMode="position";
 let currentScore=null;
+let topMoves={};
 
 let gamePositions=[];
 let gameMoves=[];
@@ -144,6 +147,7 @@ let gameIndex=0;
 const engineStatus=document.getElementById("engineStatus");
 const evaluation=document.getElementById("evaluation");
 const bestMove=document.getElementById("bestMove");
+const topMovesElement=document.getElementById("topMoves");
 const analyzeButton=document.getElementById("analyze");
 const analyzeGameButton=document.getElementById("analyzeGame");
 const qualityResults=document.getElementById("qualityResults");
@@ -262,8 +266,6 @@ function render(){
   "Nessuna mossa ancora.";
 
  document.getElementById("undo").disabled=history.length===0;
-
- // Mantiene la freccia durante il normale aggiornamento della scacchiera.
 }
 
 function click(square){
@@ -369,10 +371,13 @@ function startPositionAnalysis(){
  analysisMode="position";
  analysisTurn=game.turn();
  currentScore=null;
+ topMoves={};
 
- engineStatus.textContent="Analisi in corso...";
  evaluation.textContent="Valutazione: calcolo...";
  bestMove.textContent="Mossa migliore: calcolo...";
+ topMovesElement.textContent="Calcolo delle tre migliori mosse...";
+
+ engineStatus.textContent="Analisi in corso...";
 
  engine.postMessage("position fen "+game.fen());
  engine.postMessage("go depth 12");
@@ -518,6 +523,7 @@ function startEngine(){
    const line=String(event.data);
 
    if(line==="uciok"){
+    engine.postMessage("setoption name MultiPV value 3");
     engine.postMessage("isready");
    }
 
@@ -529,9 +535,13 @@ function startEngine(){
    }
 
    if(line.startsWith("info ")){
-    const score=scoreFromLine(line);
+    const pvMatch=line.match(/\bmultipv (\d+)/);
+    const number=pvMatch?Number(pvMatch[1]):1;
 
-    if(score!==null){
+    const score=scoreFromLine(line);
+    const variation=line.match(/\bpv ([a-h][1-8][a-h][1-8][qrbn]?)/);
+
+    if(number===1&&score!==null){
      currentScore=score;
 
      if(analysisMode==="position"){
@@ -541,6 +551,29 @@ function startEngine(){
       evaluation.textContent=
        "Valutazione: "+sign+display.toFixed(2);
      }
+    }
+
+    if(analysisMode==="position"&&score!==null&&variation){
+     topMoves[number]={
+      move:variation[1],
+      score:score
+     };
+
+     let html="<strong>Le 3 migliori mosse:</strong><br>";
+
+     for(let i=1;i<=3;i++){
+      const item=topMoves[i];
+
+      if(item){
+       const value=(item.score/100).toFixed(2);
+       const sign=item.score>0?"+":"";
+
+       html+=i+"ª: "+item.move+
+        " — "+sign+value+"<br>";
+      }
+     }
+
+     topMovesElement.innerHTML=html;
     }
    }
 
@@ -622,6 +655,7 @@ document.getElementById("restart").onclick=()=>{
  qualityResults.textContent="Non hai ancora analizzato la partita.";
  evaluation.textContent="Valutazione: non ancora disponibile";
  bestMove.textContent="Mossa migliore: non ancora disponibile";
+ topMovesElement.textContent="Le 3 migliori mosse: non ancora disponibili";
 
  render();
 };
@@ -633,3 +667,5 @@ startEngine();
 </script>
 </body>
 </html>
+
+
