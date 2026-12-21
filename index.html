@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -33,7 +32,7 @@ button.action.primary{background:#81b64c;color:#14200d}
 button:disabled{opacity:.4}
 #moves{min-height:35px;line-height:1.9;color:#d4e0e9;font-size:14px;overflow-wrap:anywhere}
 #evaluation,#bestMove,#topMoves{color:#d4e0e9;font-size:14px;line-height:1.6}
-#topMoves{background:#17212b;padding:12px;border-radius:8px}
+#topMoves{background:#17212b;padding:12px;border-radius:8px;min-height:70px}
 #qualityResults{font-size:14px;line-height:1.8;color:#d4e0e9}
 .quality-good{color:#81b64c}
 .quality-warning{color:#e5c454}
@@ -70,9 +69,12 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <button class="action" id="analyzeGame" disabled>Analizza partita</button>
 <p id="evaluation">Valutazione: non ancora disponibile</p>
 <p id="bestMove">Mossa migliore: non ancora disponibile</p>
-<div id="topMoves" style="display:block!important;min-height:80px;background:#17212b;color:white;padding:15px;border-radius:8px">
-<strong>TEST: se leggi questo testo, la sezione è visibile.</strong>
-</div>
+<div id="topMoves">Le 3 migliori mosse: non ancora disponibili</div>
+<p style="font-size:12px;color:#aab7c4">
+<span style="color:#20a83a">● Prima mossa</span> ·
+<span style="color:#2196f3">● Seconda mossa</span> ·
+<span style="color:#ff9800">● Terza mossa</span>
+</p>
 </section>
 
 <section class="panel">
@@ -80,7 +82,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 0.8 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 0.9 · Gratuito</footer>
 </main>
 
 <script>
@@ -126,9 +128,11 @@ function clearArrow(){
  if(old)old.remove();
 }
 
-function showArrow(uci){
+function showArrows(moves){
  clearArrow();
- if(!uci||uci.length<4)return;
+ if(!moves||moves.length===0)return;
+
+ const colors=["#20a83a","#2196f3","#ff9800"];
 
  function coords(s){
   return {
@@ -137,23 +141,42 @@ function showArrow(uci){
   };
  }
 
- const a=coords(uci.substring(0,2));
- const b=coords(uci.substring(2,4));
-
  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
  svg.setAttribute("id","arrowLayer");
  svg.setAttribute("viewBox","0 0 800 800");
  svg.setAttribute("preserveAspectRatio","none");
 
- svg.innerHTML=`
- <defs>
- <marker id="greenArrowHead" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
- <path d="M0,0 L6,3 L0,6 Z" fill="#20a83a"/>
- </marker>
- </defs>
- <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#20a83a" stroke-width="13" stroke-linecap="round" marker-end="url(#greenArrowHead)" opacity="0.9"/>
- `;
+ let defs="<defs>";
 
+ colors.forEach((color,i)=>{
+  defs+=`
+   <marker id="arrowHead${i}" markerWidth="7" markerHeight="7"
+   refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
+   <path d="M0,0 L6,3 L0,6 Z" fill="${color}"/>
+   </marker>`;
+ });
+
+ defs+="</defs>";
+
+ let lines="";
+
+ moves.slice(0,3).forEach((item,i)=>{
+  const uci=item.uci;
+  if(!uci||uci.length<4)return;
+
+  const a=coords(uci.substring(0,2));
+  const b=coords(uci.substring(2,4));
+
+  lines+=`
+   <line x1="${a.x}" y1="${a.y}"
+   x2="${b.x}" y2="${b.y}"
+   stroke="${colors[i]}" stroke-width="10"
+   stroke-linecap="round"
+   marker-end="url(#arrowHead${i})"
+   opacity="0.9"/>`;
+ });
+
+ svg.innerHTML=defs+lines;
  document.getElementById("board").appendChild(svg);
 }
 
@@ -257,6 +280,7 @@ function click(square){
  if(!result)history.pop();
 
  clearArrow();
+ topMovesElement.textContent="Analizza la posizione per vedere le tre migliori mosse.";
  qualityResults.textContent="Analizza nuovamente la partita per aggiornare i giudizi.";
  render();
 }
@@ -360,7 +384,7 @@ function finishPositionAnalysis(){
  if(positionFound.length>0){
   const first=positionFound[0];
   bestMove.textContent="Mossa migliore: "+first.san+" ("+first.uci+")";
-  showArrow(first.uci);
+  showArrows(positionFound);
  }
 
  updateTopMoves();
@@ -553,7 +577,7 @@ function startEngine(){
      clearArrow();
     }else{
      bestMove.textContent="Mossa migliore: "+move;
-     showArrow(move);
+     showArrows([{uci:move}]);
     }
 
     analyzing=false;
@@ -600,6 +624,7 @@ document.getElementById("undo").onclick=()=>{
  game.load(history.pop());
  selected=null;
  clearArrow();
+ topMovesElement.textContent="Analizza la posizione per vedere le tre migliori mosse.";
  render();
 };
 
@@ -626,5 +651,8 @@ startEngine();
 </script>
 </body>
 </html>
+
+
+
 
 
