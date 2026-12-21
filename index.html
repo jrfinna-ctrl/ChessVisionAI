@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -77,7 +78,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 0.7 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 0.8 · Gratuito</footer>
 </main>
 
 <script>
@@ -100,7 +101,10 @@ let analyzing=false;
 let analysisTurn="w";
 let analysisMode="position";
 let currentScore=null;
-let topMoves={};
+
+let positionCandidates=[];
+let positionFound=[];
+let positionSearchActive=false;
 
 let gamePositions=[];
 let gameMoves=[];
@@ -270,25 +274,23 @@ function scoreFromLine(line){
  return score;
 }
 
-function resetTopMoves(){
- topMoves={};
- topMovesElement.textContent="Calcolo delle tre migliori mosse...";
+function uciFromMove(move){
+ return move.from+move.to+(move.promotion||"");
 }
 
-function updateTopMoves(number,move,score){
- topMoves[number]={move:move,score:score};
-
+function updateTopMoves(){
  let html="<strong>Le 3 migliori mosse:</strong><br>";
 
- for(let i=1;i<=3;i++){
-  const item=topMoves[i];
+ for(let i=0;i<3;i++){
+  const item=positionFound[i];
 
   if(item){
    const value=(item.score/100).toFixed(2);
    const sign=item.score>0?"+":"";
-   html+=i+"ª: "+item.move+" — "+sign+value+"<br>";
+   html+=(i+1)+"ª: "+item.san+
+    " ("+item.uci+") — "+sign+value+"<br>";
   }else{
-   html+=i+"ª: in calcolo...<br>";
+   html+=(i+1)+"ª: in calcolo...<br>";
   }
  }
 
@@ -299,15 +301,72 @@ function startPositionAnalysis(){
  analysisMode="position";
  analysisTurn=game.turn();
  currentScore=null;
- resetTopMoves();
+
+ positionCandidates=game.moves({verbose:true}).map(move=>({
+  uci:uciFromMove(move),
+  san:move.san
+ }));
+
+ positionFound=[];
+ positionSearchActive=true;
 
  evaluation.textContent="Valutazione: calcolo...";
  bestMove.textContent="Mossa migliore: calcolo...";
- engineStatus.textContent="Analisi in corso...";
+ topMovesElement.textContent="Calcolo delle tre migliori mosse...";
+ engineStatus.textContent="Analisi della posizione in corso...";
 
- engine.postMessage("stop");
+ if(positionCandidates.length===0){
+  positionSearchActive=false;
+  analyzing=false;
+  bestMove.textContent="Mossa migliore: nessuna mossa disponibile.";
+  topMovesElement.textContent="Non ci sono mosse legali.";
+  engineStatus.textContent="Analisi completata!";
+  analyzeButton.disabled=false;
+  analyzeGameButton.disabled=false;
+  return;
+ }
+
+ startNextPositionSearch();
+}
+
+function startNextPositionSearch(){
+ const used=positionFound.map(item=>item.uci);
+
+ const remaining=positionCandidates
+  .filter(item=>!used.includes(item.uci))
+  .map(item=>item.uci);
+
+ if(positionFound.length>=3||remaining.length===0){
+  finishPositionAnalysis();
+  return;
+ }
+
+ currentScore=null;
+
+ engineStatus.textContent=
+  "Ricerca della mossa numero "+(positionFound.length+1)+" di 3...";
+
+ updateTopMoves();
+
  engine.postMessage("position fen "+game.fen());
- engine.postMessage("go depth 12");
+ engine.postMessage("go depth 12 searchmoves "+remaining.join(" "));
+}
+
+function finishPositionAnalysis(){
+ positionSearchActive=false;
+
+ if(positionFound.length>0){
+  const first=positionFound[0];
+  bestMove.textContent="Mossa migliore: "+first.san+" ("+first.uci+")";
+  showArrow(first.uci);
+ }
+
+ updateTopMoves();
+
+ analyzing=false;
+ analyzeButton.disabled=!engineReady;
+ analyzeGameButton.disabled=!engineReady;
+ engineStatus.textContent="Analisi completata!";
 }
 
 function startGameAnalysis(){
@@ -366,7 +425,6 @@ function evaluateNextPosition(){
 
  engineStatus.textContent="Analisi della partita: posizione "+(gameIndex+1)+" di "+gamePositions.length;
 
- engine.postMessage("stop");
  engine.postMessage("position fen "+fen);
  engine.postMessage("go depth 12");
 }
@@ -432,7 +490,6 @@ function startEngine(){
    const line=String(event.data);
 
    if(line==="uciok"){
-    engine.postMessage("setoption name MultiPV value 3");
     engine.postMessage("isready");
    }
 
@@ -444,26 +501,15 @@ function startEngine(){
    }
 
    if(line.startsWith("info ")){
-    const pvMatch=line.match(/\bmultipv\s+(\d+)/);
-    const number=pvMatch?Number(pvMatch[1]):1;
-
     const score=scoreFromLine(line);
-    const pvMoves=line.match(/\bpv\s+(.+)/);
 
-    if(number===1&&score!==null){
+    if(score!==null){
      currentScore=score;
 
      if(analysisMode==="position"){
       const display=score/100;
       const sign=display>0?"+":"";
       evaluation.textContent="Valutazione: "+sign+display.toFixed(2);
-     }
-    }
-
-    if(analysisMode==="position"&&score!==null&&pvMoves){
-     const moves=pvMoves[1].trim().split(/\s+/);
-     if(moves.length>0){
-      updateTopMoves(number,moves[0],score);
      }
     }
    }
@@ -475,6 +521,28 @@ function startEngine(){
      gameScores.push(currentScore);
      gameIndex++;
      evaluateNextPosition();
+     return;
+    }
+
+    if(positionSearchActive){
+     if(move!=="(none)"&&move!=="0000"){
+      const found=positionCandidates.find(item=>item.uci===move);
+
+      if(found){
+       positionFound.push({
+        uci:found.uci,
+        san:found.san,
+        score:currentScore===null?0:currentScore
+       });
+      }
+     }
+
+     if(positionFound.length<3){
+      startNextPositionSearch();
+     }else{
+      finishPositionAnalysis();
+     }
+
      return;
     }
 
@@ -498,6 +566,7 @@ function startEngine(){
    analyzeButton.disabled=true;
    analyzeGameButton.disabled=true;
    analyzing=false;
+   positionSearchActive=false;
   };
 
   engine.postMessage("uci");
@@ -555,7 +624,5 @@ startEngine();
 </script>
 </body>
 </html>
-
-
 
 
