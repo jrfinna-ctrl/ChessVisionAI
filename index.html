@@ -130,7 +130,8 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <span style="color:#2196f3">● 2ª Blu</span> ·
 <span style="color:#ff9800">● 3ª Arancione</span> ·
 <span style="color:#c05be8">● 4ª Viola</span> ·
-<span style="color:#e34b65">● 5ª Rosa</span>
+<span style="color:#e34b65">● 5ª Rosa</span><br>
+<span style="color:#aaa">● 1ª e 2ª peggiori: Grigie</span>
 </p>
 
 <hr style="border-color:#354657;margin:18px 0">
@@ -153,7 +154,7 @@ La ricerca del matto è separata dai livelli di analisi.
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 1.6 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 1.7 · Gratuito</footer>
 </main>
 
 <script>
@@ -168,7 +169,10 @@ const symbols={
 };
 
 const MAX_TOP_MOVES=5;
+const MAX_WORST_MOVES=2;
+const MAX_DISPLAY_ARROWS=7;
 const arrowColors=["#20a83a","#2196f3","#ff9800","#c05be8","#e34b65"];
+const worstArrowColor="#a5a5a5";
 
 let selected=null;
 let boardFlipped=false;
@@ -196,6 +200,15 @@ let precisionRootFen=null;
 let precisionRootTurn="w";
 let precisionIndex=0;
 let precisionCandidates=[];
+
+let worstSearchStarted=false;
+let worstSearchDone=false;
+let worstRootFen=null;
+let worstRootTurn="w";
+let worstCandidates=[];
+let worstMoves=[];
+let worstIndex=0;
+let worstDepth=12;
 
 let gamePositions=[];
 let gameMoves=[];
@@ -268,6 +281,7 @@ function drawArrows(moves){
  svg.setAttribute("preserveAspectRatio","none");
 
  let defs="<defs>";
+
  arrowColors.forEach((color,i)=>{
   defs+=`
    <marker id="arrowHead${i}" markerWidth="7" markerHeight="7"
@@ -275,20 +289,32 @@ function drawArrows(moves){
    <path d="M0,0 L6,3 L0,6 Z" fill="${color}"/>
    </marker>`;
  });
+
+ defs+=`
+  <marker id="arrowHeadWorst" markerWidth="7" markerHeight="7"
+  refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
+  <path d="M0,0 L6,3 L0,6 Z" fill="${worstArrowColor}"/>
+  </marker>`;
+
  defs+="</defs>";
 
  let lines="";
- moves.slice(0,MAX_TOP_MOVES).forEach((item,i)=>{
+
+ moves.slice(0,MAX_DISPLAY_ARROWS).forEach((item,i)=>{
   const uci=item.uci;
   if(!uci||uci.length<4)return;
+
   const a=coords(uci.substring(0,2));
   const b=coords(uci.substring(2,4));
+  const isWorst=i>=MAX_TOP_MOVES;
+  const color=isWorst?worstArrowColor:arrowColors[i];
+  const marker=isWorst?"arrowHeadWorst":"arrowHead"+i;
 
   lines+=`
    <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"
-   stroke="${arrowColors[i]}" stroke-width="10"
+   stroke="${color}" stroke-width="10"
    stroke-linecap="round"
-   marker-end="url(#arrowHead${i})" opacity="0.9"/>`;
+   marker-end="url(#${marker})" opacity="0.9"/>`;
  });
 
  svg.innerHTML=defs+lines;
@@ -296,7 +322,7 @@ function drawArrows(moves){
 }
 
 function showArrows(moves){
- displayedArrows=moves?moves.slice(0,MAX_TOP_MOVES):[];
+ displayedArrows=moves?moves.slice(0,MAX_DISPLAY_ARROWS):[];
  drawArrows(displayedArrows);
 }
 
@@ -357,6 +383,12 @@ function requestPositionRefresh(){
  precisionPhase=null;
  precisionCandidates=[];
  precisionIndex=0;
+
+ worstSearchStarted=false;
+ worstSearchDone=false;
+ worstCandidates=[];
+ worstMoves=[];
+ worstIndex=0;
 
  mateScore=null;
  matePV=[];
@@ -484,6 +516,20 @@ function updateTopMoves(){
    html+=(i+1)+"ª: in calcolo...<br>";
   }
  }
+
+ if(worstSearchDone){
+  html+="<br><strong>Le 2 mosse peggiori:</strong><br>";
+  worstMoves.forEach((item,i)=>{
+   const value=(item.score/100).toFixed(2);
+   const sign=item.score>0?"+":"";
+   html+=(i+1)+"ª peggiore: "+item.san+" ("+item.uci+") — "+sign+value+"<br>";
+  });
+ }else if(worstSearchStarted){
+  html+="<br><strong>Mosse peggiori:</strong> "+worstIndex+"/"+worstCandidates.length+" analizzate...<br>";
+ }else{
+  html+="<br><strong>Mosse peggiori:</strong> in attesa...";
+ }
+
  topMovesElement.innerHTML=html;
 }
 
@@ -498,6 +544,14 @@ function startPositionAnalysis(){
  precisionRootTurn=game.turn();
  precisionIndex=0;
  precisionCandidates=[];
+
+ worstSearchStarted=false;
+ worstSearchDone=false;
+ worstRootFen=game.fen();
+ worstRootTurn=game.turn();
+ worstCandidates=[];
+ worstMoves=[];
+ worstIndex=0;
 
  if(precisionEnabled)analysisDepth=18;
 
@@ -528,6 +582,7 @@ function startPositionAnalysis(){
   updateButtons();
   return;
  }
+
  startNextPositionSearch();
 }
 
@@ -583,6 +638,75 @@ function startNextPrecisionVerification(){
  engine.postMessage("go depth "+(analysisDepth+2));
 }
 
+function startWorstSearch(){
+ worstSearchStarted=true;
+ worstSearchDone=false;
+ worstRootFen=game.fen();
+ worstRootTurn=game.turn();
+ worstIndex=0;
+ worstMoves=[];
+
+ const bestUcis=positionFound.map(item=>item.uci);
+
+ worstCandidates=game.moves({verbose:true})
+  .map(move=>({
+   uci:uciFromMove(move),
+   san:move.san
+  }))
+  .filter(item=>!bestUcis.includes(item.uci));
+
+ worstDepth=Math.max(8,analysisDepth-6);
+
+ if(worstCandidates.length===0){
+  worstSearchDone=true;
+  finishPositionAnalysis();
+  return;
+ }
+
+ analysisMode="worst";
+ analyzing=true;
+ precisionRootTurn=worstRootTurn;
+
+ topMovesElement.innerHTML=
+  "<strong>Le 5 migliori mosse trovate.</strong><br>"+
+  "Ora sto controllando tutte le altre mosse per individuare le 2 peggiori...";
+
+ engineStatus.textContent=
+  "Ricerca delle mosse peggiori: 0/"+worstCandidates.length+
+  " · Profondità "+worstDepth;
+
+ startNextWorstSearch();
+}
+
+function startNextWorstSearch(){
+ if(worstIndex>=worstCandidates.length){
+  worstMoves.sort((a,b)=>a.score-b.score);
+  worstMoves=worstMoves.slice(0,MAX_WORST_MOVES);
+  worstSearchDone=true;
+  analysisMode="position";
+  finishPositionAnalysis();
+  return;
+ }
+
+ const candidate=worstCandidates[worstIndex];
+ currentScore=null;
+
+ analysisTurn=worstRootTurn==="w"?"b":"w";
+
+ engineStatus.textContent=
+  "Valutazione mosse peggiori: "+(worstIndex+1)+
+  "/"+worstCandidates.length+" · Profondità "+worstDepth;
+
+ updateTopMoves();
+
+ engine.postMessage(
+  "position fen "+worstRootFen+" moves "+candidate.uci
+ );
+
+ searchBusy=true;
+ engine.postMessage("go depth "+worstDepth);
+}
+
 function finishPositionAnalysis(){
  if(precisionEnabled&&precisionPhase==="root"&&positionFound.length>0){
   precisionCandidates=positionFound.map(item=>({
@@ -598,13 +722,21 @@ function finishPositionAnalysis(){
   return;
  }
 
+ if(!worstSearchStarted){
+  startWorstSearch();
+  return;
+ }
+
+ if(!worstSearchDone)return;
+
  positionSearchActive=false;
  searchBusy=false;
+ analysisMode="position";
 
  if(positionFound.length>0){
   const first=positionFound[0];
   bestMove.textContent="Mossa migliore: "+first.san+" ("+first.uci+")";
-  showArrows(positionFound);
+  showArrows(positionFound.concat(worstMoves));
  }else{
   clearArrow();
  }
@@ -614,9 +746,6 @@ function finishPositionAnalysis(){
 
  if(precisionEnabled){
   engineStatus.textContent="Precisione intelligente completata!";
-  topMovesElement.innerHTML=
-   "<strong>Le 5 migliori mosse · verificate:</strong><br>"+
-   topMovesElement.innerHTML.replace("<strong>Le 5 migliori mosse:</strong><br>","");
  }else{
   engineStatus.textContent="Analisi completata!";
  }
@@ -889,6 +1018,22 @@ function startEngine(){
      gameScores.push(currentScore);
      gameIndex++;
      evaluateNextPosition();
+     return;
+    }
+
+    if(analysisMode==="worst"){
+     const candidate=worstCandidates[worstIndex];
+
+     if(candidate){
+      worstMoves.push({
+       uci:candidate.uci,
+       san:candidate.san,
+       score:scoreForRootMover(currentScore)
+      });
+     }
+
+     worstIndex++;
+     startNextWorstSearch();
      return;
     }
 
