@@ -68,6 +68,7 @@ button.action{
  padding:11px 14px;font-size:14px;cursor:pointer
 }
 button.action.primary{background:#81b64c;color:#14200d}
+button.action.mate{background:#8c4caf;color:white}
 button:disabled{opacity:.4}
 
 #powerLevel{
@@ -79,6 +80,11 @@ button:disabled{opacity:.4}
 #moves{min-height:35px;line-height:1.9;color:#d4e0e9;font-size:14px;overflow-wrap:anywhere}
 #evaluation,#bestMove,#topMoves{color:#d4e0e9;font-size:14px;line-height:1.6}
 #topMoves{background:#17212b;padding:12px;border-radius:8px;min-height:70px}
+#mateResult{
+ background:#17212b;padding:12px;border-radius:8px;
+ color:#d4e0e9;font-size:14px;line-height:1.8;
+ overflow-wrap:anywhere
+}
 #qualityResults{font-size:14px;line-height:1.8;color:#d4e0e9}
 .quality-good{color:#81b64c}
 .quality-warning{color:#e5c454}
@@ -122,14 +128,36 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 </select>
 
 <p id="engineStatus">Caricamento motore Stockfish...</p>
+
 <button class="action" id="analyzeGame" disabled>Analizza partita</button>
+
 <p id="evaluation">Valutazione: non ancora disponibile</p>
 <p id="bestMove">Mossa migliore: non ancora disponibile</p>
 <div id="topMoves">Le 3 migliori mosse: non ancora disponibili</div>
+
 <p style="font-size:12px;color:#aab7c4">
 <span style="color:#20a83a">● Prima mossa</span> ·
 <span style="color:#2196f3">● Seconda mossa</span> ·
 <span style="color:#ff9800">● Terza mossa</span>
+</p>
+
+<hr style="border-color:#354657;margin:18px 0">
+
+<strong>♚ Ricerca scacco matto</strong>
+<p style="font-size:13px;color:#aab7c4">
+Cerca una sequenza che permetta al lato che deve muovere di dare matto nel minor numero di mosse, entro il limite di ricerca impostato.
+</p>
+
+<button class="action mate" id="findMate" disabled>
+♛ Cerca matto più veloce
+</button>
+
+<div id="mateResult" style="margin-top:12px">
+La ricerca del matto non è ancora stata avviata.
+</div>
+
+<p style="font-size:12px;color:#aab7c4">
+La ricerca del matto è separata dai livelli Rapido, Potente e Massimo.
 </p>
 </section>
 
@@ -138,7 +166,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 1.3 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 1.4 · Gratuito</footer>
 </main>
 
 <script>
@@ -178,12 +206,19 @@ let gameMoves=[];
 let gameScores=[];
 let gameIndex=0;
 
+// Variabili per la ricerca del matto
+let mateScore=null;
+let matePV=[];
+const mateLimit=10;
+
 const engineStatus=document.getElementById("engineStatus");
 const evaluation=document.getElementById("evaluation");
 const bestMove=document.getElementById("bestMove");
 const topMovesElement=document.getElementById("topMoves");
 const analyzeButton=document.getElementById("analyze");
 const analyzeGameButton=document.getElementById("analyzeGame");
+const findMateButton=document.getElementById("findMate");
+const mateResult=document.getElementById("mateResult");
 const qualityResults=document.getElementById("qualityResults");
 const powerLevel=document.getElementById("powerLevel");
 
@@ -191,6 +226,13 @@ powerLevel.onchange=function(){
  analysisDepth=Number(this.value);
  engineStatus.textContent="Potenza selezionata: profondità "+analysisDepth+".";
 };
+
+function updateButtons(){
+ const enabled=engineReady&&!analyzing&&!searchBusy;
+ analyzeButton.disabled=!enabled;
+ analyzeGameButton.disabled=!enabled;
+ findMateButton.disabled=!enabled;
+}
 
 function clearArrow(){
  const old=document.getElementById("arrowLayer");
@@ -311,6 +353,10 @@ function requestPositionRefresh(){
  positionFound=[];
  positionSearchActive=false;
 
+ mateScore=null;
+ matePV=[];
+ mateResult.textContent="La posizione è cambiata. Analisi precedente non più valida.";
+
  evaluation.textContent="Valutazione: in attesa della nuova analisi...";
  bestMove.textContent="Mossa migliore: in calcolo...";
  topMovesElement.textContent="Nuova posizione: analisi in preparazione...";
@@ -322,7 +368,9 @@ function requestPositionRefresh(){
    clearArrow();
    topMovesElement.textContent="Partita terminata: nessuna nuova mossa da analizzare.";
    bestMove.textContent="Mossa migliore: nessuna mossa disponibile.";
+   mateResult.textContent="Partita terminata.";
   }
+  updateButtons();
   return;
  }
 
@@ -453,8 +501,7 @@ function startPositionAnalysis(){
   bestMove.textContent="Mossa migliore: nessuna mossa disponibile.";
   topMovesElement.textContent="Non ci sono mosse legali.";
   engineStatus.textContent="Analisi completata!";
-  analyzeButton.disabled=false;
-  analyzeGameButton.disabled=false;
+  updateButtons();
   return;
  }
  startNextPositionSearch();
@@ -494,8 +541,7 @@ function finishPositionAnalysis(){
 
  updateTopMoves();
  analyzing=false;
- analyzeButton.disabled=!engineReady;
- analyzeGameButton.disabled=!engineReady;
+ updateButtons();
  engineStatus.textContent="Analisi completata!";
 }
 
@@ -504,9 +550,96 @@ function automaticAnalysis(){
  analyzing=true;
  pendingAnalysis=false;
  discardCurrentSearch=false;
- analyzeButton.disabled=true;
- analyzeGameButton.disabled=true;
+ updateButtons();
  startPositionAnalysis();
+}
+
+// Converte una sequenza UCI in mosse leggibili
+function convertPVToSAN(fen,pv){
+ const replay=new Chess(fen);
+ const result=[];
+
+ for(const uci of pv){
+  if(!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci))break;
+
+  const move=replay.move({
+   from:uci.substring(0,2),
+   to:uci.substring(2,4),
+   promotion:uci.length===5?uci[4]:undefined
+  });
+
+  if(!move)break;
+
+  result.push({
+   san:move.san,
+   uci:uci
+  });
+ }
+
+ return result;
+}
+
+// Avvia la ricerca del matto
+function startMateSearch(){
+ if(!engineReady||analyzing||searchBusy||game.game_over())return;
+
+ analysisMode="mate";
+ analyzing=true;
+ pendingAnalysis=false;
+ discardCurrentSearch=false;
+
+ mateScore=null;
+ matePV=[];
+
+ const fen=game.fen();
+
+ mateResult.textContent="Stockfish sta cercando una sequenza di matto...";
+ engineStatus.textContent="Ricerca dello scacco matto in corso...";
+ updateButtons();
+
+ engine.postMessage("position fen "+fen);
+ searchBusy=true;
+
+ // Cerca un matto entro il limite specificato
+ engine.postMessage("go mate "+mateLimit);
+}
+
+// Mostra il risultato della ricerca del matto
+function finishMateSearch(bestmove){
+ searchBusy=false;
+ analyzing=false;
+
+ const fen=game.fen();
+ const line=matePV.length?matePV:[bestmove];
+ const sanLine=convertPVToSAN(fen,line);
+
+ if(mateScore!==null&&mateScore>0){
+  const count=Math.abs(mateScore);
+
+  mateResult.textContent=
+   "♛ MATTO TROVATO! Matto in "+count+
+   (count===1?" mossa. ":" mosse. ")+
+   "Sequenza: "+sanLine.map(item=>item.san).join(" ");
+
+  if(sanLine.length>0){
+   showArrows([{uci:sanLine[0].uci}]);
+   bestMove.textContent="Prima mossa per il matto: "+sanLine[0].san+
+    " ("+sanLine[0].uci+")";
+  }
+
+ }else if(mateScore!==null&&mateScore<0){
+  mateResult.textContent=
+   "Stockfish segnala che il lato al tratto subisce matto in "+
+   Math.abs(mateScore)+" mosse. Non è stato trovato un matto forzato per il tuo lato.";
+
+ }else{
+  mateResult.textContent=
+   "Non è stato trovato un matto forzato entro "+mateLimit+
+   " mosse. Potrebbe comunque esistere un matto più lungo.";
+ }
+
+ updateButtons();
+ engineStatus.textContent="Ricerca del matto completata!";
 }
 
 function startGameAnalysis(){
@@ -538,8 +671,7 @@ function startGameAnalysis(){
  analyzing=true;
  pendingAnalysis=false;
  discardCurrentSearch=false;
- analyzeButton.disabled=true;
- analyzeGameButton.disabled=true;
+ updateButtons();
 
  qualityResults.textContent="Preparazione dell'analisi...";
  engineStatus.textContent="Analisi della partita in corso...";
@@ -567,8 +699,7 @@ function finishGameAnalysis(){
  searchBusy=false;
  analysisMode="position";
 
- analyzeButton.disabled=!engineReady;
- analyzeGameButton.disabled=!engineReady;
+ updateButtons();
 
  engineStatus.textContent="Analisi della partita completata!";
  evaluation.textContent="Valutazione: analisi partita completata.";
@@ -630,13 +761,27 @@ function startEngine(){
    if(line==="readyok"){
     engineReady=true;
     engineStatus.textContent="Stockfish pronto!";
-    analyzeButton.disabled=false;
-    analyzeGameButton.disabled=false;
+    updateButtons();
     automaticAnalysis();
    }
 
    if(line.startsWith("info ")){
     if(discardCurrentSearch)return;
+
+    // Durante la ricerca del matto salva la distanza e la variante
+    if(analysisMode==="mate"){
+     const mateMatch=line.match(/\bscore mate (-?\d+)/);
+     const pvMatch=line.match(/\bpv (.+)$/);
+
+     if(mateMatch){
+      mateScore=Number(mateMatch[1]);
+      if(pvMatch){
+       matePV=pvMatch[1].trim().split(/\s+/);
+      }
+     }
+     return;
+    }
+
     const score=scoreFromLine(line);
 
     if(score!==null){
@@ -657,10 +802,18 @@ function startEngine(){
      discardCurrentSearch=false;
      positionSearchActive=false;
      analyzing=false;
+
      if(pendingAnalysis){
       pendingAnalysis=false;
       automaticAnalysis();
+     }else{
+      updateButtons();
      }
+     return;
+    }
+
+    if(analysisMode==="mate"){
+     finishMateSearch(move);
      return;
     }
 
@@ -700,8 +853,7 @@ function startEngine(){
     }
 
     analyzing=false;
-    analyzeButton.disabled=!engineReady;
-    analyzeGameButton.disabled=!engineReady;
+    updateButtons();
     engineStatus.textContent="Analisi completata!";
    }
   };
@@ -710,6 +862,7 @@ function startEngine(){
    engineStatus.textContent="Errore nel caricamento di Stockfish.";
    analyzeButton.disabled=true;
    analyzeGameButton.disabled=true;
+   findMateButton.disabled=true;
    analyzing=false;
    searchBusy=false;
    positionSearchActive=false;
@@ -733,6 +886,10 @@ analyzeGameButton.onclick=function(){
  if(!engineReady||analyzing||searchBusy)return;
  clearArrow();
  startGameAnalysis();
+};
+
+findMateButton.onclick=function(){
+ startMateSearch();
 };
 
 document.getElementById("flipBoard").onclick=()=>{
@@ -761,6 +918,7 @@ document.getElementById("restart").onclick=()=>{
  evaluation.textContent="Valutazione: non ancora disponibile";
  bestMove.textContent="Mossa migliore: non ancora disponibile";
  topMovesElement.textContent="Preparazione della nuova analisi...";
+ mateResult.textContent="La ricerca del matto non è ancora stata avviata.";
 
  render();
  requestPositionRefresh();
