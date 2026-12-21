@@ -10,15 +10,8 @@
 
 <style>
 *{box-sizing:border-box}
-
-html,body{
- touch-action:manipulation;
- overscroll-behavior:none;
-}
-button,select{
- touch-action:manipulation;
-}
-
+html,body{touch-action:manipulation;overscroll-behavior:none}
+button,select{touch-action:manipulation}
 body{margin:0;background:#17212b;color:#eee;font-family:Arial,sans-serif}
 header{padding:18px;text-align:center;background:#202c38}
 header h1{margin:0;color:#81b64c;font-size:25px}
@@ -26,7 +19,6 @@ header p{margin:6px 0 0;color:#aab7c4;font-size:13px}
 main{max-width:620px;margin:auto;padding:16px}
 .panel{background:#202c38;border-radius:12px;padding:14px;margin-bottom:14px}
 .status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
-
 #board{
  display:grid;grid-template-columns:repeat(8,1fr);
  width:100%;aspect-ratio:1;border:3px solid #293744;
@@ -131,12 +123,14 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 
 <p id="evaluation">Valutazione: non ancora disponibile</p>
 <p id="bestMove">Mossa migliore: non ancora disponibile</p>
-<div id="topMoves">Le 3 migliori mosse: non ancora disponibili</div>
+<div id="topMoves">Le 5 migliori mosse: non ancora disponibili</div>
 
-<p style="font-size:12px;color:#aab7c4">
-<span style="color:#20a83a">● Prima mossa</span> ·
-<span style="color:#2196f3">● Seconda mossa</span> ·
-<span style="color:#ff9800">● Terza mossa</span>
+<p style="font-size:12px;color:#aab7c4;line-height:2">
+<span style="color:#20a83a">● 1ª Verde</span> ·
+<span style="color:#2196f3">● 2ª Blu</span> ·
+<span style="color:#ff9800">● 3ª Arancione</span> ·
+<span style="color:#c05be8">● 4ª Viola</span> ·
+<span style="color:#e34b65">● 5ª Rosa</span>
 </p>
 
 <hr style="border-color:#354657;margin:18px 0">
@@ -159,7 +153,7 @@ La ricerca del matto è separata dai livelli di analisi.
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 1.5 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 1.6 · Gratuito</footer>
 </main>
 
 <script>
@@ -168,11 +162,13 @@ if(typeof Chess==="undefined"){
 }else{
 
 const game=new Chess();
-
 const symbols={
  K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟",
  k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"
 };
+
+const MAX_TOP_MOVES=5;
+const arrowColors=["#20a83a","#2196f3","#ff9800","#c05be8","#e34b65"];
 
 let selected=null;
 let boardFlipped=false;
@@ -224,7 +220,7 @@ const powerLevel=document.getElementById("powerLevel");
 powerLevel.onchange=function(){
  if(this.value==="precision"){
   analysisDepth=18;
-  engineStatus.textContent="Precisione intelligente selezionata: profondità 18 più verifica delle tre candidate.";
+  engineStatus.textContent="Precisione intelligente selezionata: profondità 18 più verifica delle cinque candidate.";
  }else{
   analysisDepth=Number(this.value);
   engineStatus.textContent="Potenza selezionata: profondità "+analysisDepth+".";
@@ -257,8 +253,6 @@ function drawArrows(moves){
  clearArrowElement();
  if(!moves||moves.length===0)return;
 
- const colors=["#20a83a","#2196f3","#ff9800"];
-
  function coords(s){
   const file=s.charCodeAt(0)-97;
   const rank=Number(s[1]);
@@ -274,7 +268,7 @@ function drawArrows(moves){
  svg.setAttribute("preserveAspectRatio","none");
 
  let defs="<defs>";
- colors.forEach((color,i)=>{
+ arrowColors.forEach((color,i)=>{
   defs+=`
    <marker id="arrowHead${i}" markerWidth="7" markerHeight="7"
    refX="5" refY="3" orient="auto" markerUnits="strokeWidth">
@@ -284,7 +278,7 @@ function drawArrows(moves){
  defs+="</defs>";
 
  let lines="";
- moves.slice(0,3).forEach((item,i)=>{
+ moves.slice(0,MAX_TOP_MOVES).forEach((item,i)=>{
   const uci=item.uci;
   if(!uci||uci.length<4)return;
   const a=coords(uci.substring(0,2));
@@ -292,7 +286,7 @@ function drawArrows(moves){
 
   lines+=`
    <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"
-   stroke="${colors[i]}" stroke-width="10"
+   stroke="${arrowColors[i]}" stroke-width="10"
    stroke-linecap="round"
    marker-end="url(#arrowHead${i})" opacity="0.9"/>`;
  });
@@ -302,7 +296,7 @@ function drawArrows(moves){
 }
 
 function showArrows(moves){
- displayedArrows=moves?moves.slice(0,3):[];
+ displayedArrows=moves?moves.slice(0,MAX_TOP_MOVES):[];
  drawArrows(displayedArrows);
 }
 
@@ -468,14 +462,19 @@ function scoreFromLine(line){
  return score;
 }
 
+function scoreForRootMover(score){
+ if(score===null)return 0;
+ return precisionRootTurn==="w"?score:-score;
+}
+
 function uciFromMove(move){
  return move.from+move.to+(move.promotion||"");
 }
 
 function updateTopMoves(){
- let html="<strong>Le 3 migliori mosse:</strong><br>";
+ let html="<strong>Le 5 migliori mosse:</strong><br>";
 
- for(let i=0;i<3;i++){
+ for(let i=0;i<MAX_TOP_MOVES;i++){
   const item=positionFound[i];
   if(item){
    const value=(item.score/100).toFixed(2);
@@ -512,8 +511,8 @@ function startPositionAnalysis(){
  evaluation.textContent="Valutazione: calcolo...";
  bestMove.textContent="Mossa migliore: calcolo...";
  topMovesElement.textContent=precisionEnabled?
-  "Precisione intelligente: ricerca delle prime tre mosse...":
-  "Calcolo delle tre migliori mosse...";
+  "Precisione intelligente: ricerca delle prime cinque mosse...":
+  "Calcolo delle cinque migliori mosse...";
 
  engineStatus.textContent=precisionEnabled?
   "Precisione intelligente: prima fase di analisi...":
@@ -538,13 +537,13 @@ function startNextPositionSearch(){
   .filter(item=>!used.includes(item.uci))
   .map(item=>item.uci);
 
- if(positionFound.length>=3||remaining.length===0){
+ if(positionFound.length>=MAX_TOP_MOVES||remaining.length===0){
   finishPositionAnalysis();
   return;
  }
 
  currentScore=null;
- engineStatus.textContent="Ricerca della mossa numero "+(positionFound.length+1)+" di 3...";
+ engineStatus.textContent="Ricerca della mossa numero "+(positionFound.length+1)+" di "+MAX_TOP_MOVES+"...";
  updateTopMoves();
 
  engine.postMessage("position fen "+game.fen());
@@ -616,8 +615,8 @@ function finishPositionAnalysis(){
  if(precisionEnabled){
   engineStatus.textContent="Precisione intelligente completata!";
   topMovesElement.innerHTML=
-   "<strong>Le 3 migliori mosse · verificate:</strong><br>"+
-   topMovesElement.innerHTML.replace("<strong>Le 3 migliori mosse:</strong><br>","");
+   "<strong>Le 5 migliori mosse · verificate:</strong><br>"+
+   topMovesElement.innerHTML.replace("<strong>Le 5 migliori mosse:</strong><br>","");
  }else{
   engineStatus.textContent="Analisi completata!";
  }
@@ -898,7 +897,7 @@ function startEngine(){
 
      if(candidate){
       candidate.score=currentScore===null?
-       candidate.initialScore:-currentScore;
+       candidate.initialScore:scoreForRootMover(currentScore);
      }
 
      precisionIndex++;
@@ -913,12 +912,12 @@ function startEngine(){
        positionFound.push({
         uci:found.uci,
         san:found.san,
-        score:currentScore===null?0:currentScore
+        score:scoreForRootMover(currentScore)
        });
       }
      }
 
-     if(positionFound.length<3){
+     if(positionFound.length<MAX_TOP_MOVES){
       startNextPositionSearch();
      }else{
       finishPositionAnalysis();
