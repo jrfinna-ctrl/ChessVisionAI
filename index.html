@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17212b">
+<title>ChessVisionAI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17212b;color:#eee;font-family:Arial,sans-serif}
+header{padding:18px;text-align:center;background:#202c38}
+header h1{margin:0;color:#81b64c;font-size:25px}
+header p{margin:6px 0 0;color:#aab7c4;font-size:13px}
+main{max-width:620px;margin:auto;padding:16px}
+.panel{background:#202c38;border-radius:12px;padding:14px;margin-bottom:14px}
+.status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
+#board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:3px solid #293744;border-radius:4px;overflow:hidden}
+.square{border:0;padding:0;display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:clamp(25px,9vw,54px);cursor:pointer;position:relative}
+.light{background:#eeeed2}.dark{background:#769656}
+.square.selected{background:#f6f669}
+.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#244b2380}
+.piece.white{color:#fff;text-shadow:1px 2px 2px #222,-1px -1px 1px #222}
+.piece.black{color:#202020}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
+button.action{background:#354657;color:white;border:0;border-radius:7px;padding:11px 14px;font-size:14px;cursor:pointer}
+button.action.primary{background:#81b64c;color:#14200d}
+button:disabled{opacity:.4}
+#moves{min-height:35px;line-height:1.9;color:#d4e0e9;font-size:14px;overflow-wrap:anywhere}
+#analysis{color:#aab7c4;font-size:14px;line-height:1.6}
+footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+<h1>♟ ChessVisionAI</h1>
+<p>Il tuo laboratorio personale di scacchi</p>
+</header>
+<main>
+<section class="panel">
+<div class="status" id="status">Bianco muove</div>
+<div id="board" aria-label="Scacchiera"></div>
+<div class="controls">
+<button class="action" id="undo">↶ Indietro</button>
+<button class="action primary" id="restart">↻ Ricomincia</button>
+</div>
+</section>
+<section class="panel">
+<strong>Cronologia mosse</strong>
+<div id="moves">Nessuna mossa ancora.</div>
+</section>
+<section class="panel">
+<strong>ChessVisionAI Analysis</strong>
+<p id="analysis">Motore di analisi non ancora collegato. Lo aggiungeremo nel prossimo passaggio.</p>
+</section>
+<footer>ChessVisionAI · Versione 0.1 · Gratuito</footer>
+</main>
+<script>
+const initial="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+const symbols={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+let board=[],turn="w",selected=-1,history=[],moves=[];
+function load(){
+ board=[];
+ initial.split("/").forEach(row=>{
+  for(const c of row){
+   if(/[1-8]/.test(c)){
+    for(let i=0;i<+c;i++)board.push(".");
+   }else board.push(c);
+  }
+ });
+ turn="w";selected=-1;history=[];moves=[];render();
+}
+function render(){
+ const el=document.getElementById("board");
+ el.innerHTML="";
+ board.forEach((p,i)=>{
+  const b=document.createElement("button");
+  b.className="square "+((Math.floor(i/8)+i%8)%2?"dark":"light");
+  if(i===selected)b.classList.add("selected");
+  b.innerHTML=p==="."?"":
+   '<span class="piece '+(p===p.toUpperCase()?"white":"black")+'">'+symbols[p]+'</span>';
+  b.setAttribute("aria-label",String.fromCharCode(97+i%8)+(8-Math.floor(i/8)));
+  b.onclick=()=>click(i);
+  el.appendChild(b);
+ });
+ document.getElementById("status").textContent=turn==="w"?"Turno del Bianco":"Turno del Nero";
+ document.getElementById("moves").textContent=moves.length?moves.join(" · "):"Nessuna mossa ancora.";
+ document.getElementById("undo").disabled=!history.length;
+}
+function click(i){
+ const p=board[i];
+ if(selected<0){
+  if(p==="."||(turn==="w"&&p!==p.toUpperCase())||(turn==="b"&&p!==p.toLowerCase()))return;
+  selected=i;render();return;
+ }
+ if(i===selected){selected=-1;render();return}
+ if(p!=="."&&((turn==="w"&&p===p.toUpperCase())||(turn==="b"&&p===p.toLowerCase()))){
+  selected=i;render();return;
+ }
+ const from=selected;
+ history.push({board:board.slice(),turn,moves:moves.slice()});
+ board[i]=board[from];
+ board[from]=".";
+ if(board[i]==="P"&&i<8)board[i]="Q";
+ if(board[i]==="p"&&i>=56)board[i]="q";
+ moves.push((turn==="w"?"Bianco":"Nero")+": "+
+  String.fromCharCode(97+from%8)+(8-Math.floor(from/8))+"-"+
+  String.fromCharCode(97+i%8)+(8-Math.floor(i/8)));
+ turn=turn==="w"?"b":"w";
+ selected=-1;render();
+}
+document.getElementById("undo").onclick=()=>{
+ const old=history.pop();
+ if(!old)return;
+ board=old.board;turn=old.turn;moves=old.moves;selected=-1;render();
+};
+document.getElementById("restart").onclick=load;
+load();
+</script>
+</body>
+</html>
