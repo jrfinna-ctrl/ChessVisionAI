@@ -222,7 +222,7 @@ function render(){
 
    const b=document.createElement("button");
 
-   b.className="square "+((actualR+actualC)%2?"dark":"light");
+   b.className="square "+((actualR+actualC)%2===0?"light":"dark");
    if(square===selected)b.classList.add("selected");
    if(targets.includes(square))b.classList.add("target");
 
