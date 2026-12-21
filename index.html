@@ -1,5 +1,6 @@
 
 
+
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -52,9 +53,11 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <section class="panel">
 <div class="status" id="status">Caricamento...</div>
 <div id="board" aria-label="Scacchiera"></div>
+
 <div class="controls">
 <button class="action" id="undo">↶ Indietro</button>
 <button class="action primary" id="restart">↻ Ricomincia</button>
+<button class="action" id="flipBoard">♟ Cambia colore</button>
 <button class="action primary" id="analyze" disabled>Analizza posizione</button>
 </div>
 </section>
@@ -83,7 +86,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<footer>ChessVisionAI · Versione 0.9 · Gratuito</footer>
+<footer>ChessVisionAI · Versione 1.0 · Gratuito</footer>
 </main>
 
 <script>
@@ -99,6 +102,7 @@ const symbols={
 };
 
 let selected=null;
+let boardFlipped=false;
 let history=[];
 let engine=null;
 let engineReady=false;
@@ -136,9 +140,12 @@ function showArrows(moves){
  const colors=["#20a83a","#2196f3","#ff9800"];
 
  function coords(s){
+  const file=s.charCodeAt(0)-97;
+  const rank=Number(s[1]);
+
   return {
-   x:(s.charCodeAt(0)-97)*100+50,
-   y:(8-Number(s[1]))*100+50
+   x:(boardFlipped?7-file:file)*100+50,
+   y:(boardFlipped?rank-1:8-rank)*100+50
   };
  }
 
@@ -189,12 +196,18 @@ function render(){
  const legal=selected?game.moves({square:selected,verbose:true}):[];
  const targets=legal.map(m=>m.to);
 
- position.forEach((row,r)=>{
-  row.forEach((piece,c)=>{
-   const square=String.fromCharCode(97+c)+(8-r);
+ for(let r=0;r<8;r++){
+  for(let c=0;c<8;c++){
+
+   const actualR=boardFlipped?7-r:r;
+   const actualC=boardFlipped?7-c:c;
+
+   const piece=position[actualR][actualC];
+   const square=String.fromCharCode(97+actualC)+(8-actualR);
+
    const b=document.createElement("button");
 
-   b.className="square "+((r+c)%2?"dark":"light");
+   b.className="square "+((actualR+actualC)%2?"dark":"light");
    if(square===selected)b.classList.add("selected");
    if(targets.includes(square))b.classList.add("target");
 
@@ -207,8 +220,8 @@ function render(){
    b.type="button";
    b.onclick=()=>click(square);
    el.appendChild(b);
-  });
- });
+  }
+ }
 
  let status;
  if(game.in_checkmate()){
@@ -385,7 +398,6 @@ function finishPositionAnalysis(){
  if(positionFound.length>0){
   const first=positionFound[0];
   bestMove.textContent="Mossa migliore: "+first.san+" ("+first.uci+")";
-  
   showArrows(positionFound);
  }
 
@@ -619,6 +631,15 @@ analyzeGameButton.onclick=function(){
  if(!engineReady||analyzing)return;
  clearArrow();
  startGameAnalysis();
+};
+
+document.getElementById("flipBoard").onclick=()=>{
+ if(analyzing)return;
+
+ boardFlipped=!boardFlipped;
+ selected=null;
+ clearArrow();
+ render();
 };
 
 document.getElementById("undo").onclick=()=>{
