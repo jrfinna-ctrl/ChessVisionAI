@@ -6,7 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#17212b">
 <title>ChessVisionAI</title>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#17212b;color:#eee;font-family:Arial,sans-serif}
@@ -18,7 +20,8 @@ main{max-width:620px;margin:auto;padding:16px}
 .status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
 #board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:3px solid #293744;border-radius:4px;overflow:hidden}
 .square{border:0;padding:0;display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:clamp(25px,9vw,54px);cursor:pointer;position:relative}
-.light{background:#eeeed2}.dark{background:#769656}
+.light{background:#eeeed2}
+.dark{background:#769656}
 .square.selected{background:#f6f669}
 .square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#244b2380}
 .piece.white{color:#fff;text-shadow:1px 2px 2px #222,-1px -1px 1px #222}
@@ -32,11 +35,13 @@ button:disabled{opacity:.4}
 footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 </style>
 </head>
+
 <body>
 <header>
 <h1>♟ ChessVisionAI</h1>
 <p>Il tuo laboratorio personale di scacchi</p>
 </header>
+
 <main>
 <section class="panel">
 <div class="status" id="status">Caricamento...</div>
@@ -46,60 +51,101 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <button class="action primary" id="restart">↻ Ricomincia</button>
 </div>
 </section>
+
 <section class="panel">
 <strong>Cronologia mosse</strong>
 <div id="moves">Nessuna mossa ancora.</div>
 </section>
+
 <section class="panel">
 <strong>ChessVisionAI Analysis</strong>
 <p id="analysis">Regole degli scacchi collegate. Il motore Stockfish sarà aggiunto in seguito.</p>
 </section>
-<footer>ChessVisionAI · Versione 0.2 · Gratuito</footer>
+
+<footer>ChessVisionAI · Versione 0.3 · Gratuito</footer>
 </main>
+
 <script>
-const game = new Chess();
-const symbols={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+if(typeof Chess==="undefined"){
+ document.getElementById("status").textContent=
+ "Errore: libreria scacchi non caricata. Controlla Internet.";
+}else{
+
+const game=new Chess();
+
+const symbols={
+ K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",
+ k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"
+};
+
 let selected=null;
 let history=[];
 
 function render(){
  const el=document.getElementById("board");
  el.innerHTML="";
+
  const position=game.board();
- const legal=selected?game.moves({square:selected,verbose:true}):[];
+ const legal=selected?
+  game.moves({square:selected,verbose:true}):[];
  const targets=legal.map(m=>m.to);
 
  position.forEach((row,r)=>{
   row.forEach((piece,c)=>{
    const square=String.fromCharCode(97+c)+(8-r);
    const b=document.createElement("button");
+
    b.className="square "+((r+c)%2?"dark":"light");
+
    if(square===selected)b.classList.add("selected");
    if(targets.includes(square))b.classList.add("target");
+
    if(piece){
-    const symbol=symbols[piece.color==="w"?piece.type.toUpperCase():piece.type];
-    b.innerHTML='<span class="piece '+(piece.color==="w"?"white":"black")+'">'+symbol+'</span>';
+    const symbol=symbols[
+     piece.color==="w"?piece.type.toUpperCase():piece.type
+    ];
+
+    b.innerHTML='<span class="piece '+
+     (piece.color==="w"?"white":"black")+
+     '">'+symbol+'</span>';
    }
+
    b.setAttribute("aria-label",square);
+   b.type="button";
    b.onclick=()=>click(square);
+
    el.appendChild(b);
   });
  });
 
  let status;
- if(game.isCheckmate())status="Scacco matto! "+(game.turn()==="w"?"Vince il Nero.":"Vince il Bianco.");
- else if(game.isDraw())status="Patta!";
- else if(game.isCheck())status=(game.turn()==="w"?"Bianco":"Nero")+" sotto scacco!";
- else status=game.turn()==="w"?"Turno del Bianco":"Turno del Nero";
+
+ if(game.in_checkmate()){
+  status="Scacco matto! "+
+   (game.turn()==="w"?"Vince il Nero.":"Vince il Bianco.");
+ }
+ else if(game.in_draw()){
+  status="Patta!";
+ }
+ else if(game.in_check()){
+  status=(game.turn()==="w"?"Bianco":"Nero")+" sotto scacco!";
+ }
+ else{
+  status=game.turn()==="w"?"Turno del Bianco":"Turno del Nero";
+ }
 
  document.getElementById("status").textContent=status;
+
  document.getElementById("moves").textContent=
-  game.history().length?game.history().join(" · "):"Nessuna mossa ancora.";
+  game.history().length?
+  game.history().join(" · "):
+  "Nessuna mossa ancora.";
+
  document.getElementById("undo").disabled=history.length===0;
 }
 
 function click(square){
- if(game.isGameOver())return;
+ if(game.game_over())return;
 
  const piece=game.get(square);
 
@@ -123,8 +169,13 @@ function click(square){
   return;
  }
 
- const options=game.moves({square:selected,verbose:true});
+ const options=game.moves({
+  square:selected,
+  verbose:true
+ });
+
  const candidate=options.filter(m=>m.to===square);
+
  if(candidate.length===0){
   selected=null;
   render();
@@ -132,25 +183,47 @@ function click(square){
  }
 
  let promotion="q";
+
  if(candidate.some(m=>m.promotion)){
-  const choice=prompt("Promozione: q = Donna, r = Torre, b = Alfiere, n = Cavallo","q");
-  if(choice===null){selected=null;render();return;}
+  const choice=prompt(
+   "Promozione: q = Donna, r = Torre, b = Alfiere, n = Cavallo",
+   "q"
+  );
+
+  if(choice===null){
+   selected=null;
+   render();
+   return;
+  }
+
   promotion=choice.toLowerCase();
+
   if(!["q","r","b","n"].includes(promotion)){
    alert("Scelta non valida.");
-   selected=null;render();return;
+   selected=null;
+   render();
+   return;
   }
  }
 
  history.push(game.fen());
- const result=game.move({from:selected,to:square,promotion});
+
+ const result=game.move({
+  from:selected,
+  to:square,
+  promotion:promotion
+ });
+
  selected=null;
+
  if(!result)history.pop();
+
  render();
 }
 
 document.getElementById("undo").onclick=()=>{
  if(!history.length)return;
+
  game.load(history.pop());
  selected=null;
  render();
@@ -163,11 +236,10 @@ document.getElementById("restart").onclick=()=>{
  render();
 };
 
-if(typeof Chess==="undefined"){
- document.getElementById("status").textContent="Errore: libreria scacchi non caricata. Controlla Internet.";
-}else{
- render();
+render();
+
 }
 </script>
 </body>
 </html>
+
