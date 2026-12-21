@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -17,20 +18,50 @@ header p{margin:6px 0 0;color:#aab7c4;font-size:13px}
 main{max-width:620px;margin:auto;padding:16px}
 .panel{background:#202c38;border-radius:12px;padding:14px;margin-bottom:14px}
 .status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
-#board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:3px solid #293744;border-radius:4px;overflow:hidden}
-.square{border:0;padding:0;display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:clamp(25px,9vw,54px);cursor:pointer;position:relative}
+#board{
+ display:grid;
+ grid-template-columns:repeat(8,1fr);
+ width:100%;
+ aspect-ratio:1;
+ border:3px solid #293744;
+ border-radius:4px;
+ overflow:hidden;
+ position:relative;
+}
+.square{
+ border:0;padding:0;
+ display:flex;align-items:center;justify-content:center;
+ aspect-ratio:1;
+ font-size:clamp(25px,9vw,54px);
+ cursor:pointer;position:relative
+}
 .light{background:#eeeed2}
 .dark{background:#769656}
 .square.selected{background:#f6f669}
-.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#244b2380}
+.square.target:after{
+ content:"";position:absolute;width:25%;height:25%;
+ border-radius:50%;background:#244b2380
+}
 .piece.white{color:#fff;text-shadow:1px 2px 2px #222,-1px -1px 1px #222}
 .piece.black{color:#202020}
+#arrowLayer{
+ position:absolute;inset:0;width:100%;height:100%;
+ pointer-events:none;z-index:5
+}
 .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
-button.action{background:#354657;color:white;border:0;border-radius:7px;padding:11px 14px;font-size:14px;cursor:pointer}
+button.action{
+ background:#354657;color:white;border:0;border-radius:7px;
+ padding:11px 14px;font-size:14px;cursor:pointer
+}
 button.action.primary{background:#81b64c;color:#14200d}
 button:disabled{opacity:.4}
 #moves{min-height:35px;line-height:1.9;color:#d4e0e9;font-size:14px;overflow-wrap:anywhere}
 #analysis{color:#aab7c4;font-size:14px;line-height:1.6}
+#evaluation,#bestMove{color:#d4e0e9;font-size:14px;line-height:1.5}
+#qualityResults{font-size:14px;line-height:1.8;color:#d4e0e9}
+.quality-good{color:#81b64c}
+.quality-warning{color:#e5c454}
+.quality-bad{color:#ed7777}
 footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 </style>
 </head>
@@ -60,14 +91,27 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <section class="panel">
 <strong>ChessVisionAI Analysis</strong>
 <p id="engineStatus">Caricamento motore Stockfish...</p>
+
 <button class="action primary" id="analyze" disabled>
 Analizza posizione
 </button>
+
+<button class="action" id="analyzeGame" disabled>
+Analizza partita
+</button>
+
 <p id="evaluation">Valutazione: non ancora disponibile</p>
 <p id="bestMove">Mossa migliore: non ancora disponibile</p>
 </section>
 
-<footer>ChessVisionAI · Versione 0.4 · Gratuito</footer>
+<section class="panel">
+<strong>Qualità delle mosse</strong>
+<div id="qualityResults">
+Non hai ancora analizzato la partita.
+</div>
+</section>
+
+<footer>ChessVisionAI · Versione 0.5 · Gratuito</footer>
 </main>
 
 <script>
@@ -89,11 +133,72 @@ let engine=null;
 let engineReady=false;
 let analyzing=false;
 let analysisTurn="w";
+let analysisMode="position";
+let currentScore=null;
+
+let gamePositions=[];
+let gameMoves=[];
+let gameScores=[];
+let gameIndex=0;
 
 const engineStatus=document.getElementById("engineStatus");
 const evaluation=document.getElementById("evaluation");
 const bestMove=document.getElementById("bestMove");
 const analyzeButton=document.getElementById("analyze");
+const analyzeGameButton=document.getElementById("analyzeGame");
+const qualityResults=document.getElementById("qualityResults");
+
+function clearArrow(){
+ const old=document.getElementById("arrowLayer");
+ if(old)old.remove();
+}
+
+function showArrow(uci){
+ clearArrow();
+
+ if(!uci||uci.length<4)return;
+
+ const from=uci.substring(0,2);
+ const to=uci.substring(2,4);
+
+ function coords(square){
+  const file=square.charCodeAt(0)-97;
+  const rank=Number(square[1]);
+  return {
+   x:file*100+50,
+   y:(8-rank)*100+50
+  };
+ }
+
+ const a=coords(from);
+ const b=coords(to);
+
+ const svg=document.createElementNS(
+  "http://www.w3.org/2000/svg","svg"
+ );
+ svg.setAttribute("id","arrowLayer");
+ svg.setAttribute("viewBox","0 0 800 800");
+ svg.setAttribute("preserveAspectRatio","none");
+
+ svg.innerHTML=`
+ <defs>
+  <marker id="greenArrowHead"
+   markerWidth="7" markerHeight="7"
+   refX="5" refY="3"
+   orient="auto" markerUnits="strokeWidth">
+   <path d="M0,0 L6,3 L0,6 Z" fill="#20a83a"/>
+  </marker>
+ </defs>
+ <line x1="${a.x}" y1="${a.y}"
+  x2="${b.x}" y2="${b.y}"
+  stroke="#20a83a" stroke-width="13"
+  stroke-linecap="round"
+  marker-end="url(#greenArrowHead)"
+  opacity="0.9"/>
+ `;
+
+ document.getElementById("board").appendChild(svg);
+}
 
 function render(){
  const el=document.getElementById("board");
@@ -157,10 +262,12 @@ function render(){
   "Nessuna mossa ancora.";
 
  document.getElementById("undo").disabled=history.length===0;
+
+ // Mantiene la freccia durante il normale aggiornamento della scacchiera.
 }
 
 function click(square){
- if(game.game_over())return;
+ if(game.game_over()||analyzing)return;
 
  const piece=game.get(square);
 
@@ -233,7 +340,174 @@ function click(square){
 
  if(!result)history.pop();
 
+ clearArrow();
+ qualityResults.textContent="Analizza nuovamente la partita per aggiornare i giudizi.";
  render();
+}
+
+function scoreFromLine(line){
+ const cp=line.match(/score cp (-?\d+)/);
+ const mate=line.match(/score mate (-?\d+)/);
+
+ let score=null;
+
+ if(cp){
+  score=Number(cp[1]);
+ }else if(mate){
+  const m=Number(mate[1]);
+  score=m>0?10000-m*10:-10000-m*10;
+ }
+
+ if(score!==null&&analysisTurn==="b"){
+  score=-score;
+ }
+
+ return score;
+}
+
+function startPositionAnalysis(){
+ analysisMode="position";
+ analysisTurn=game.turn();
+ currentScore=null;
+
+ engineStatus.textContent="Analisi in corso...";
+ evaluation.textContent="Valutazione: calcolo...";
+ bestMove.textContent="Mossa migliore: calcolo...";
+
+ engine.postMessage("position fen "+game.fen());
+ engine.postMessage("go depth 12");
+}
+
+function startGameAnalysis(){
+ const played=game.history({verbose:true});
+
+ if(played.length===0){
+  qualityResults.textContent="Gioca almeno una mossa prima di analizzare la partita.";
+  return;
+ }
+
+ gameMoves=[];
+ gamePositions=[];
+ gameScores=[];
+ gameIndex=0;
+
+ const replay=new Chess();
+ gamePositions.push(replay.fen());
+
+ played.forEach(move=>{
+  gameMoves.push({
+   san:move.san,
+   color:move.color,
+   from:move.from,
+   to:move.to
+  });
+
+  replay.move({
+   from:move.from,
+   to:move.to,
+   promotion:move.promotion
+  });
+
+  gamePositions.push(replay.fen());
+ });
+
+ analysisMode="game";
+ analyzing=true;
+ analyzeButton.disabled=true;
+ analyzeGameButton.disabled=true;
+
+ qualityResults.textContent="Preparazione dell'analisi...";
+ engineStatus.textContent="Analisi della partita in corso...";
+
+ evaluateNextPosition();
+}
+
+function evaluateNextPosition(){
+ if(gameIndex>=gamePositions.length){
+  finishGameAnalysis();
+  return;
+ }
+
+ const fen=gamePositions[gameIndex];
+ analysisTurn=fen.split(" ")[1];
+ currentScore=null;
+
+ engineStatus.textContent=
+  "Analisi della partita: posizione "+
+  (gameIndex+1)+" di "+gamePositions.length;
+
+ engine.postMessage("position fen "+fen);
+ engine.postMessage("go depth 12");
+}
+
+function finishGameAnalysis(){
+ analyzing=false;
+ analysisMode="position";
+
+ analyzeButton.disabled=!engineReady;
+ analyzeGameButton.disabled=!engineReady;
+
+ engineStatus.textContent="Analisi della partita completata!";
+ evaluation.textContent="Valutazione: analisi partita completata.";
+ bestMove.textContent="Mossa migliore: esegui Analizza posizione per aggiornarla.";
+
+ let html="<p><strong>Risultati delle mosse</strong></p>";
+
+ let whiteGood=0;
+ let blackGood=0;
+
+ gameMoves.forEach((move,i)=>{
+  const before=gameScores[i];
+  const after=gameScores[i+1];
+
+  let loss=0;
+  let label="Non disponibile";
+  let css="";
+
+  if(before!==null&&after!==null){
+   const direction=move.color==="w"?1:-1;
+   loss=Math.max(0,(before-after)*direction);
+
+   if(loss<=20){
+    label="Ottima";
+    css="quality-good";
+   }else if(loss<=50){
+    label="Buona";
+    css="quality-good";
+   }else if(loss<=100){
+    label="Imprecisione";
+    css="quality-warning";
+   }else if(loss<=200){
+    label="Errore";
+    css="quality-bad";
+   }else{
+    label="Grave errore";
+    css="quality-bad";
+   }
+
+   if(loss<=50){
+    if(move.color==="w")whiteGood++;
+    else blackGood++;
+   }
+  }
+
+  const player=move.color==="w"?"Bianco":"Nero";
+
+  html+=
+   '<div><strong>'+player+'</strong> · '+
+   move.san+' — <span class="'+css+'">'+label+
+   '</span> <small>(perdita stimata: '+
+   (before!==null&&after!==null?loss.toFixed(0)+" cp":"n/d")+
+   ')</small></div>';
+ });
+
+ html+="<hr>";
+ html+="<p>Mosse ottime o buone: Bianco "+whiteGood+
+  " · Nero "+blackGood+"</p>";
+
+ html+='<p><small>La valutazione è una stima del motore, non un giudizio assoluto. I risultati dipendono dalla profondità di analisi.</small></p>';
+
+ qualityResults.innerHTML=html;
 }
 
 function startEngine(){
@@ -251,44 +525,46 @@ function startEngine(){
     engineReady=true;
     engineStatus.textContent="Stockfish pronto!";
     analyzeButton.disabled=false;
+    analyzeGameButton.disabled=false;
    }
 
    if(line.startsWith("info ")){
-    const cp=line.match(/score cp (-?\d+)/);
-    const mate=line.match(/score mate (-?\d+)/);
+    const score=scoreFromLine(line);
 
-    if(cp){
-     let score=Number(cp[1])/100;
+    if(score!==null){
+     currentScore=score;
 
-     if(analysisTurn==="b")score=-score;
+     if(analysisMode==="position"){
+      const display=score/100;
+      const sign=display>0?"+":"";
 
-     const sign=score>0?"+":"";
-
-     evaluation.textContent=
-      "Valutazione: "+sign+score.toFixed(2);
-    }
-
-    if(mate){
-     let moves=Number(mate[1]);
-
-     if(analysisTurn==="b")moves=-moves;
-
-     evaluation.textContent=
-      "Valutazione: matto in "+moves;
+      evaluation.textContent=
+       "Valutazione: "+sign+display.toFixed(2);
+     }
     }
    }
 
    if(line.startsWith("bestmove ")){
     const move=line.split(" ")[1];
 
+    if(analysisMode==="game"){
+     gameScores.push(currentScore);
+     gameIndex++;
+     evaluateNextPosition();
+     return;
+    }
+
     if(move==="(none)"||move==="0000"){
      bestMove.textContent="Mossa migliore: nessuna mossa disponibile.";
+     clearArrow();
     }else{
      bestMove.textContent="Mossa migliore: "+move;
+     showArrow(move);
     }
 
     analyzing=false;
     analyzeButton.disabled=!engineReady;
+    analyzeGameButton.disabled=!engineReady;
     engineStatus.textContent="Analisi completata!";
    }
   };
@@ -297,6 +573,8 @@ function startEngine(){
    engineStatus.textContent=
     "Errore nel caricamento di Stockfish.";
    analyzeButton.disabled=true;
+   analyzeGameButton.disabled=true;
+   analyzing=false;
   };
 
   engine.postMessage("uci");
@@ -312,30 +590,39 @@ analyzeButton.onclick=function(){
 
  analyzing=true;
  analyzeButton.disabled=true;
+ analyzeGameButton.disabled=true;
 
- analysisTurn=game.turn();
+ clearArrow();
+ startPositionAnalysis();
+};
 
- engineStatus.textContent="Analisi in corso...";
- evaluation.textContent="Valutazione: calcolo...";
- bestMove.textContent="Mossa migliore: calcolo...";
-
- engine.postMessage("stop");
- engine.postMessage("position fen "+game.fen());
- engine.postMessage("go depth 12");
+analyzeGameButton.onclick=function(){
+ if(!engineReady||analyzing)return;
+ clearArrow();
+ startGameAnalysis();
 };
 
 document.getElementById("undo").onclick=()=>{
- if(!history.length)return;
+ if(!history.length||analyzing)return;
 
  game.load(history.pop());
  selected=null;
+ clearArrow();
  render();
 };
 
 document.getElementById("restart").onclick=()=>{
+ if(analyzing)return;
+
  game.reset();
  history=[];
  selected=null;
+ clearArrow();
+
+ qualityResults.textContent="Non hai ancora analizzato la partita.";
+ evaluation.textContent="Valutazione: non ancora disponibile";
+ bestMove.textContent="Mossa migliore: non ancora disponibile";
+
  render();
 };
 
