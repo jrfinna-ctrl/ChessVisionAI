@@ -4,59 +4,176 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#17212b">
-<title>ChessVisionAI 2.2</title>
+<meta name="theme-color" content="#0b1220">
+<title>ChessVisionAI 2.3 Premium</title>
 <script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
+
 <style>
 *{box-sizing:border-box}
+:root{
+ --bg:#0b1220;
+ --panel:#172438;
+ --panel2:#101b2c;
+ --green:#39d6a0;
+ --gold:#e6bd70;
+ --text:#edf3fa;
+ --muted:#9cacc0;
+ --border:rgba(180,205,230,.14);
+}
 html,body{touch-action:manipulation;overscroll-behavior:none}
-button,select{touch-action:manipulation}
-body{margin:0;background:#17212b;color:#eee;font-family:Arial,sans-serif}
-header{padding:18px;text-align:center;background:#202c38}
-header h1{margin:0;color:#81b64c;font-size:25px}
-header p{margin:6px 0 0;color:#aab7c4;font-size:13px}
-main{max-width:620px;margin:auto;padding:16px}
-.panel{background:#202c38;border-radius:12px;padding:14px;margin-bottom:14px}
-.status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
-#board,.trainer-board,.bot-board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:3px solid #293744;border-radius:4px;overflow:hidden;position:relative}
-.square,.trainer-square,.bot-square{border:0;padding:0;display:flex;align-items:center;justify-content:center;aspect-ratio:1;font-size:clamp(25px,9vw,54px);cursor:pointer;position:relative}
-.light{background:#eeeed2}
-.dark{background:#769656}
-.square.selected,.trainer-square.selected,.bot-square.selected{background:#f6f669}
-.square.target:after,.bot-square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#244b2380}
-.piece,.trainer-piece,.bot-piece{display:block;font-family:"Apple Symbols","Segoe UI Symbol",serif;font-size:inherit;line-height:1;font-weight:normal;font-variant-emoji:text}
-.piece.white,.trainer-piece.white,.bot-piece.white{color:#fff;-webkit-text-fill-color:#fff;-webkit-text-stroke:1.4px #171717;text-shadow:0 1px 2px #171717}
-.piece.black,.trainer-piece.black,.bot-piece.black{color:#171717;-webkit-text-fill-color:#171717;-webkit-text-stroke:.5px #000}
-#arrowLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
-.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}
-button.action{background:#354657;color:white;border:0;border-radius:7px;padding:11px 14px;font-size:14px;cursor:pointer}
-button.action.primary{background:#81b64c;color:#14200d}
-button.action.mate{background:#8c4caf;color:white}
-button:disabled{opacity:.4}
-#powerLevel,#botDifficulty{display:block;width:100%;margin-top:8px;padding:12px;border-radius:7px;border:1px solid #526578;background:#17212b;color:white;font-size:15px}
-.power-label{font-size:14px;color:#c6d5e0}
-#moves{min-height:35px;line-height:1.9;color:#d4e0e9;font-size:14px;overflow-wrap:anywhere}
-#evaluation,#bestMove,#topMoves{color:#d4e0e9;font-size:14px;line-height:1.6}
-#topMoves,#mateResult,.trainer-info,.bot-info{background:#17212b;padding:12px;border-radius:8px;color:#d4e0e9;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
-#qualityResults{font-size:14px;line-height:1.8;color:#d4e0e9}
-.quality-good{color:#81b64c}
-.quality-warning{color:#e5c454}
-.quality-bad{color:#ed7777}
-.trainer-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-.trainer-stat{background:#17212b;border-radius:8px;padding:10px 5px;text-align:center}
-.trainer-stat strong{display:block;color:#81b64c;font-size:22px}
-.trainer-stat small{color:#aab7c4;font-size:11px}
+button,select{touch-action:manipulation;font:inherit}
+body{
+ margin:0;
+ background:radial-gradient(ellipse at top,#1a3040 0%,transparent 55%),var(--bg);
+ color:var(--text);
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+ line-height:1.5;
+}
+header{
+ padding:27px 16px 23px;
+ text-align:center;
+ background:linear-gradient(135deg,#192e40,#101a2b);
+ border-bottom:1px solid var(--border);
+ box-shadow:0 8px 30px #0005;
+}
+header h1{
+ margin:0;
+ color:var(--green);
+ font-size:clamp(27px,6vw,36px);
+ font-weight:850;
+ letter-spacing:1px;
+}
+header p{margin:7px 0 0;color:var(--muted);font-size:13px;letter-spacing:.5px}
+main{width:min(100% - 24px,680px);margin:22px auto;padding-bottom:20px}
+.panel{
+ background:linear-gradient(145deg,#19283d,#131e30);
+ border:1px solid var(--border);
+ border-radius:18px;
+ padding:17px;
+ margin-bottom:17px;
+ box-shadow:0 12px 30px #0003;
+}
+.panel>strong{display:block;color:var(--gold);font-size:16px;margin-bottom:12px}
+h2{font-size:19px;margin:0 0 10px;color:var(--green)!important}
+h3{font-size:16px;color:var(--gold)!important}
+.status{
+ color:#d5e2ed;
+ margin-bottom:13px;
+ font-size:14px;
+ padding:10px 12px;
+ background:#0d1726;
+ border-radius:10px;
+ border:1px solid var(--border);
+}
+#board,.trainer-board,.bot-board{
+ display:grid;
+ grid-template-columns:repeat(8,1fr);
+ width:100%;
+ aspect-ratio:1;
+ border:4px solid #263d4c;
+ border-radius:12px;
+ overflow:hidden;
+ position:relative;
+ box-shadow:0 10px 28px #0006;
+}
+.square,.trainer-square,.bot-square{
+ border:0;padding:0;
+ display:flex;align-items:center;justify-content:center;
+ aspect-ratio:1;
+ font-size:clamp(25px,9vw,54px);
+ cursor:pointer;position:relative;
+ -webkit-tap-highlight-color:transparent;
+}
+.light{background:#e8e4d5}
+.dark{background:#568b78}
+.square.selected,.trainer-square.selected,.bot-square.selected{background:#e6bd70}
+.square.target:after,.bot-square.target:after{
+ content:"";position:absolute;width:25%;height:25%;
+ border-radius:50%;background:#183e3280;
+}
+.piece,.trainer-piece,.bot-piece{
+ display:block;
+ font-family:"Apple Symbols","Segoe UI Symbol",serif;
+ font-size:inherit;line-height:1;font-weight:normal;
+ font-variant-emoji:text;
+}
+.piece.white,.trainer-piece.white,.bot-piece.white{
+ color:#fff;-webkit-text-fill-color:#fff;
+ -webkit-text-stroke:1.4px #171717;
+ text-shadow:0 2px 3px #0008;
+}
+.piece.black,.trainer-piece.black,.bot-piece.black{
+ color:#171717;-webkit-text-fill-color:#171717;
+ -webkit-text-stroke:.5px #000;
+}
+#arrowLayer{
+ position:absolute;inset:0;width:100%;height:100%;
+ pointer-events:none;z-index:5;
+}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+button.action{
+ flex:1 1 auto;min-height:43px;
+ background:#293b50;color:var(--text);
+ border:1px solid #40556c;border-radius:11px;
+ padding:11px 14px;font-size:14px;font-weight:650;
+ cursor:pointer;transition:background .15s,transform .15s;
+}
+button.action:active{transform:scale(.97)}
+button.action.primary{
+ background:linear-gradient(135deg,var(--green),#21a982);
+ color:#071b17;border-color:transparent;font-weight:800;
+}
+button.action.mate{
+ background:linear-gradient(135deg,#8b65c9,#6745a5);
+ color:white;border:0;
+}
+button:disabled{opacity:.4;cursor:not-allowed}
+#powerLevel,#botDifficulty{
+ display:block;width:100%;margin-top:8px;
+ padding:13px;border-radius:11px;
+ border:1px solid #40556c;background:#0e1929;
+ color:var(--text);font-size:15px;
+}
+.power-label{font-size:14px;color:var(--muted)}
+#moves{
+ min-height:35px;line-height:1.9;color:#d4e0e9;
+ font-size:14px;overflow-wrap:anywhere;
+}
+#evaluation,#bestMove,#topMoves{color:var(--text);font-size:14px;line-height:1.7}
+#topMoves,#mateResult,.trainer-info,.bot-info{
+ background:#0d1828;border:1px solid var(--border);
+ padding:13px;border-radius:12px;color:#dce8f2;
+ font-size:14px;line-height:1.8;overflow-wrap:anywhere;
+}
+#qualityResults{font-size:14px;line-height:1.8;color:#dce8f2}
+.quality-good{color:var(--green)}
+.quality-warning{color:var(--gold)}
+.quality-bad{color:#ff8585}
+.trainer-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:13px}
+.trainer-stat{
+ background:#0d1828;border:1px solid var(--border);
+ border-radius:12px;padding:13px 5px;text-align:center;
+}
+.trainer-stat strong{display:block;color:var(--green);font-size:25px}
+.trainer-stat small{color:var(--muted);font-size:11px}
 .trainer-square,.bot-square{cursor:pointer}
-footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
+hr{border:0;border-top:1px solid var(--border)}
+footer{text-align:center;color:#71859b;font-size:12px;padding:24px 12px}
+@media(max-width:420px){
+ main{width:calc(100% - 16px);margin-top:12px}
+ .panel{padding:13px;border-radius:15px}
+ button.action{padding:10px 9px;font-size:13px}
+}
 </style>
 </head>
+
 <body>
 <header>
 <h1>♟ ChessVisionAI</h1>
-<p>Il tuo laboratorio personale di scacchi</p>
+<p>Il tuo laboratorio personale di scacchi · Premium Edition</p>
 </header>
-<main>
 
+<main>
 <section class="panel">
 <div class="status" id="status">Caricamento...</div>
 <div id="board" aria-label="Scacchiera"></div>
@@ -95,7 +212,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <span style="color:#e34b65">● Rosa</span><br>
 <span style="color:#aaa">● Grigio: mosse peggiori</span>
 </p>
-<hr style="border-color:#354657;margin:18px 0">
+<hr style="margin:18px 0">
 <strong>♚ Ricerca scacco matto</strong>
 <p style="font-size:13px;color:#aab7c4">Cerca un matto forzato entro il limite di ricerca del motore.</p>
 <button class="action mate" id="findMate" disabled>♛ Cerca matto più veloce</button>
@@ -108,7 +225,7 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 </section>
 
 <section class="panel" id="botPanel">
-<h2 style="color:#81b64c">🤖 Gioca contro il bot</h2>
+<h2>🤖 Gioca contro il bot</h2>
 <p style="color:#aab7c4;font-size:13px">Gioca una partita completa contro Stockfish e ricevi consigli dopo ogni tua mossa.</p>
 <strong>Scegli il tuo colore</strong>
 <div class="controls">
@@ -129,12 +246,9 @@ footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 <button class="action" id="botUndo">↶ Annulla turno</button>
 </div>
 <div class="bot-info" id="botMoves" style="margin-top:12px">La partita non è ancora iniziata.</div>
-
-<div style="border-top:1px solid #354657;margin-top:16px;padding-top:14px">
-<h3 style="color:#81b64c;margin-top:0">🧠 Allenatore durante la partita</h3>
-<div class="bot-info" id="botCoach">
-Dopo ogni tua mossa Stockfish controllerà se hai scelto la mossa migliore.
-</div>
+<div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">
+<h3 style="margin-top:0">🧠 Allenatore durante la partita</h3>
+<div class="bot-info" id="botCoach">Dopo ogni tua mossa Stockfish controllerà se hai scelto la mossa migliore.</div>
 <div class="controls">
 <button class="action primary" id="botContinue" disabled>▶ Continua: fai rispondere il bot</button>
 </div>
@@ -143,7 +257,7 @@ Dopo ogni tua mossa Stockfish controllerà se hai scelto la mossa migliore.
 </section>
 
 <section class="panel" id="trainerPanel">
-<h2 style="color:#81b64c">♟ ChessVisionAI Trainer</h2>
+<h2>♟ ChessVisionAI Trainer</h2>
 <p style="color:#aab7c4;font-size:13px">Allenati a trovare le mosse migliori.</p>
 <strong>Scegli il colore</strong>
 <div class="controls">
@@ -167,7 +281,7 @@ Dopo ogni tua mossa Stockfish controllerà se hai scelto la mossa migliore.
 <div class="trainer-stat"><strong id="trainerTotal">0</strong><small>Totali</small></div>
 </div>
 </section>
-<footer>ChessVisionAI · Versione 2.2 · Allenatore contro il bot</footer>
+<footer>ChessVisionAI · Versione 2.3 Premium · Allenatore contro il bot</footer>
 </main>
 
 <script>
@@ -767,14 +881,14 @@ function botFinishCoaching(bestmove){
   pvText=sanMoves.join(" ");
  }
  if(bestmove===botCoachPlayed){
-  botCoachBox.innerHTML="<strong style='color:#81b64c'>🎉 Ottima scelta!</strong><br>"+
+  botCoachBox.innerHTML="<strong style='color:#39d6a0'>🎉 Ottima scelta!</strong><br>"+
    "Hai giocato: <strong>"+playedSan+"</strong><br>"+
    "Stockfish conferma che era la sua prima scelta."+
    (pvText?"<br><br><strong>Variante:</strong> "+pvText:"");
  }else if(bestSan){
-  botCoachBox.innerHTML="<strong style='color:#e5c454'>💡 C'era una mossa migliore.</strong><br>"+
+  botCoachBox.innerHTML="<strong style='color:#e6bd70'>💡 C'era una mossa migliore.</strong><br>"+
    "Hai giocato: <strong>"+playedSan+"</strong><br>"+
-   "Stockfish suggerisce: <strong style='color:#81b64c'>"+bestSan+"</strong><br><br>"+
+   "Stockfish suggerisce: <strong style='color:#39d6a0'>"+bestSan+"</strong><br><br>"+
    "<strong>Perché?</strong><br>"+
    "Secondo il calcolo del motore, questa mossa porta a una posizione più favorevole. "+
    "Controlla se sviluppa un pezzo, protegge il Re, guadagna materiale o crea una minaccia."+
