@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#17212b">
-<title>ChessVisionAI 2.0</title>
+<title>ChessVisionAI 2.1</title>
 <script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
 
 <style>
@@ -19,12 +19,12 @@ header p{margin:6px 0 0;color:#aab7c4;font-size:13px}
 main{max-width:620px;margin:auto;padding:16px}
 .panel{background:#202c38;border-radius:12px;padding:14px;margin-bottom:14px}
 .status{color:#c6d5e0;margin-bottom:12px;font-size:14px}
-#board,.trainer-board{
+#board,.trainer-board,.bot-board{
  display:grid;grid-template-columns:repeat(8,1fr);
  width:100%;aspect-ratio:1;border:3px solid #293744;
  border-radius:4px;overflow:hidden;position:relative
 }
-.square,.trainer-square{
+.square,.trainer-square,.bot-square{
  border:0;padding:0;display:flex;align-items:center;
  justify-content:center;aspect-ratio:1;
  font-size:clamp(25px,9vw,54px);
@@ -32,22 +32,22 @@ main{max-width:620px;margin:auto;padding:16px}
 }
 .light{background:#eeeed2}
 .dark{background:#769656}
-.square.selected,.trainer-square.selected{background:#f6f669}
-.square.target:after{
+.square.selected,.trainer-square.selected,.bot-square.selected{background:#f6f669}
+.square.target:after,.bot-square.target:after{
  content:"";position:absolute;width:25%;height:25%;
  border-radius:50%;background:#244b2380
 }
-.piece,.trainer-piece{
+.piece,.trainer-piece,.bot-piece{
  display:block;font-family:"Apple Symbols","Segoe UI Symbol",serif;
  font-size:inherit;line-height:1;font-weight:normal;
  font-variant-emoji:text
 }
-.piece.white,.trainer-piece.white{
+.piece.white,.trainer-piece.white,.bot-piece.white{
  color:#fff;-webkit-text-fill-color:#fff;
  -webkit-text-stroke:1.4px #171717;
  text-shadow:0 1px 2px #171717
 }
-.piece.black,.trainer-piece.black{
+.piece.black,.trainer-piece.black,.bot-piece.black{
  color:#171717;-webkit-text-fill-color:#171717;
  -webkit-text-stroke:0.5px #000
 }
@@ -63,7 +63,7 @@ button.action{
 button.action.primary{background:#81b64c;color:#14200d}
 button.action.mate{background:#8c4caf;color:white}
 button:disabled{opacity:.4}
-#powerLevel{
+#powerLevel,#botDifficulty{
  display:block;width:100%;margin-top:8px;padding:12px;
  border-radius:7px;border:1px solid #526578;
  background:#17212b;color:white;font-size:15px
@@ -71,7 +71,7 @@ button:disabled{opacity:.4}
 .power-label{font-size:14px;color:#c6d5e0}
 #moves{min-height:35px;line-height:1.9;color:#d4e0e9;font-size:14px;overflow-wrap:anywhere}
 #evaluation,#bestMove,#topMoves{color:#d4e0e9;font-size:14px;line-height:1.6}
-#topMoves,#mateResult,.trainer-info{
+#topMoves,#mateResult,.trainer-info,.bot-info{
  background:#17212b;padding:12px;border-radius:8px;
  color:#d4e0e9;font-size:14px;line-height:1.8;overflow-wrap:anywhere
 }
@@ -83,7 +83,7 @@ button:disabled{opacity:.4}
 .trainer-stat{background:#17212b;border-radius:8px;padding:10px 5px;text-align:center}
 .trainer-stat strong{display:block;color:#81b64c;font-size:22px}
 .trainer-stat small{color:#aab7c4;font-size:11px}
-.trainer-square{cursor:pointer}
+.trainer-square,.bot-square{cursor:pointer}
 footer{text-align:center;color:#8293a1;font-size:12px;padding:20px}
 </style>
 </head>
@@ -148,7 +148,44 @@ Cerca un matto forzato entro il limite di ricerca del motore.
 <div id="qualityResults">Non hai ancora analizzato la partita.</div>
 </section>
 
-<!-- ALLENAMENTO 2.0 -->
+<!-- PARTITA CONTRO IL BOT -->
+<section class="panel" id="botPanel">
+<h2 style="color:#81b64c">🤖 Gioca contro il bot</h2>
+<p style="color:#aab7c4;font-size:13px">
+Gioca una partita completa contro Stockfish.
+</p>
+
+<strong>Scegli il tuo colore</strong>
+<div class="controls">
+<button class="action primary" id="botWhite">♔ Gioca Bianco</button>
+<button class="action" id="botBlack">♚ Gioca Nero</button>
+</div>
+
+<p class="power-label">Difficoltà del bot:</p>
+<select id="botDifficulty">
+<option value="3">Facile</option>
+<option value="6">Normale</option>
+<option value="10" selected>Difficile</option>
+<option value="14">Molto difficile</option>
+</select>
+
+<div class="bot-info" id="botStatus" style="margin-top:12px">
+Caricamento del motore del bot...
+</div>
+
+<div class="bot-board" id="botBoard" style="margin-top:12px"></div>
+
+<div class="controls">
+<button class="action primary" id="botNew">↻ Nuova partita</button>
+<button class="action" id="botUndo">↶ Annulla turno</button>
+</div>
+
+<div class="bot-info" id="botMoves" style="margin-top:12px">
+La partita non è ancora iniziata.
+</div>
+</section>
+
+<!-- ALLENAMENTO -->
 <section class="panel" id="trainerPanel">
 <h2 style="color:#81b64c">♟ ChessVisionAI Trainer</h2>
 <p style="color:#aab7c4;font-size:13px">
@@ -184,7 +221,7 @@ Qui appariranno gli indizi e i risultati.
 </div>
 </section>
 
-<footer>ChessVisionAI · Versione 2.0 · Trainer</footer>
+<footer>ChessVisionAI · Versione 2.1 · Bot e Trainer</footer>
 </main>
 
 <script>
@@ -193,11 +230,8 @@ if(typeof Chess==="undefined"){
 }else{
 
 const game=new Chess();
-const symbols={K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
-
-const MAX_TOP_MOVES=5;
-const MAX_WORST_MOVES=2;
-const MAX_DISPLAY_ARROWS=7;
+const symbols={K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟"};
+const MAX_TOP_MOVES=5,MAX_WORST_MOVES=2,MAX_DISPLAY_ARROWS=7;
 const arrowColors=["#20a83a","#2196f3","#ff9800","#c05be8","#e34b65"];
 const worstArrowColor="#a5a5a5";
 
@@ -294,8 +328,7 @@ function render(){
   if(targets.includes(square))b.classList.add("target");
   if(piece)b.innerHTML='<span class="piece '+(piece.color==="w"?"white":"black")+'">'+symbols[piece.type.toUpperCase()]+'</span>';
   b.setAttribute("aria-label",square);
-  b.type="button";
-  b.onclick=()=>click(square);
+  b.type="button";b.onclick=()=>click(square);
   el.appendChild(b);
  }
  let status;
@@ -648,7 +681,218 @@ document.getElementById("restart").onclick=()=>{
 };
 
 /* =====================================
-   TRAINER 2.0
+   BOT: PARTITA CONTRO STOCKFISH
+===================================== */
+
+const botGame=new Chess();
+let botEngine=null;
+let botEngineReady=false;
+let botThinking=false;
+let botHumanColor="w";
+let botSelected=null;
+let botHistory=[];
+let botGameStarted=false;
+
+const botBoard=document.getElementById("botBoard");
+const botStatus=document.getElementById("botStatus");
+const botMoves=document.getElementById("botMoves");
+const botDifficulty=document.getElementById("botDifficulty");
+
+function botRender(){
+ botBoard.innerHTML="";
+ const position=botGame.board();
+ const flip=botHumanColor==="b";
+ const legal=botSelected?botGame.moves({square:botSelected,verbose:true}):[];
+ const targets=legal.map(m=>m.to);
+
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const actualR=flip?7-r:r,actualC=flip?7-c:c;
+  const piece=position[actualR][actualC];
+  const square=String.fromCharCode(97+actualC)+(8-actualR);
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="bot-square "+((actualR+actualC)%2===0?"light":"dark");
+  if(square===botSelected)button.classList.add("selected");
+  if(targets.includes(square))button.classList.add("target");
+
+  if(piece){
+   const span=document.createElement("span");
+   span.className="bot-piece "+(piece.color==="w"?"white":"black");
+   span.textContent=symbols[piece.type.toUpperCase()];
+   button.appendChild(span);
+  }
+  button.setAttribute("aria-label",square);
+  button.onclick=()=>botClick(square);
+  botBoard.appendChild(button);
+ }
+}
+
+function botUpdateStatus(){
+ if(botGame.in_checkmate()){
+  botStatus.textContent=botGame.turn()===botHumanColor
+   ?"Scacco matto! Ha vinto il bot."
+   :"Scacco matto! Hai vinto!";
+ }else if(botGame.in_draw()){
+  botStatus.textContent="La partita è patta!";
+ }else if(botThinking){
+  botStatus.textContent="🤖 Il bot sta pensando...";
+ }else if(botGame.turn()===botHumanColor){
+  botStatus.textContent="È il tuo turno.";
+ }else{
+  botStatus.textContent="Turno del bot.";
+ }
+ botMoves.textContent=botGame.history().length
+  ?botGame.history().join(" · ")
+  :"La partita non è ancora iniziata.";
+}
+
+function botStartGame(){
+ if(!botEngineReady){
+  botStatus.textContent="Il motore del bot non è ancora pronto.";
+  return;
+ }
+ botGame.reset();
+ botHistory=[];
+ botSelected=null;
+ botThinking=false;
+ botGameStarted=true;
+ botRender();
+ botUpdateStatus();
+ if(botHumanColor==="b")botMakeMove();
+}
+
+function botClick(square){
+ if(!botGameStarted||botThinking||botGame.game_over())return;
+ if(botGame.turn()!==botHumanColor)return;
+
+ const piece=botGame.get(square);
+ if(botSelected===null){
+  if(piece&&piece.color===botHumanColor)botSelected=square;
+  botRender();return;
+ }
+ if(botSelected===square){
+  botSelected=null;botRender();return;
+ }
+ if(piece&&piece.color===botHumanColor){
+  botSelected=square;botRender();return;
+ }
+
+ const legal=botGame.moves({square:botSelected,verbose:true});
+ const possible=legal.filter(m=>m.to===square);
+ if(!possible.length){
+  botSelected=null;botRender();return;
+ }
+
+ let promotion="q";
+ if(possible.some(m=>m.promotion)){
+  const choice=prompt("Promozione: q = Donna, r = Torre, b = Alfiere, n = Cavallo","q");
+  if(choice===null){botSelected=null;botRender();return;}
+  promotion=choice.toLowerCase();
+  if(!["q","r","b","n"].includes(promotion)){
+   alert("Scelta non valida.");
+   botSelected=null;botRender();return;
+  }
+ }
+
+ botHistory.push(botGame.fen());
+ const result=botGame.move({from:botSelected,to:square,promotion});
+ botSelected=null;
+ if(!result){botHistory.pop();botRender();return;}
+ botRender();
+ botUpdateStatus();
+
+ if(!botGame.game_over())botMakeMove();
+}
+
+function botMakeMove(){
+ if(!botEngineReady||botThinking||botGame.game_over())return;
+ botThinking=true;
+ botUpdateStatus();
+
+ const depth=Number(botDifficulty.value);
+ botEngine.postMessage("position fen "+botGame.fen());
+ botEngine.postMessage("go depth "+depth);
+}
+
+function botUndo(){
+ if(!botGameStarted||botThinking||botHistory.length===0)return;
+
+ // Annulla la risposta del bot e la mossa umana precedente.
+ botGame.load(botHistory.pop());
+
+ if(botHistory.length>0&&botGame.turn()!==botHumanColor){
+  botGame.load(botHistory.pop());
+ }
+
+ botSelected=null;
+ botRender();
+ botUpdateStatus();
+}
+
+function startBotEngine(){
+ try{
+  botEngine=new Worker("stockfish-19-lite-single.js");
+
+  botEngine.onmessage=function(event){
+   const line=String(event.data);
+
+   if(line==="uciok"){
+    botEngine.postMessage("setoption name Hash value 32");
+    botEngine.postMessage("isready");
+   }
+
+   if(line==="readyok"){
+    botEngineReady=true;
+    botStatus.textContent="Bot pronto! Scegli il colore e inizia una partita.";
+    botStartGame();
+   }
+
+   if(line.startsWith("bestmove ")){
+    if(!botThinking)return;
+
+    const move=line.split(/\s+/)[1];
+    botThinking=false;
+
+    if(move&&move!=="(none)"&&move!=="0000"&&!botGame.game_over()){
+     const from=move.substring(0,2);
+     const to=move.substring(2,4);
+     const promotion=move.length===5?move[4]:"q";
+     const result=botGame.move({from,to,promotion});
+     if(result)botHistory.push(result?botGame.history().length>1?botGame.fen():botGame.fen():"");
+    }
+
+    botRender();
+    botUpdateStatus();
+   }
+  };
+
+  botEngine.onerror=function(){
+   botStatus.textContent="Errore nel caricamento del motore del bot.";
+   botEngineReady=false;
+   botThinking=false;
+  };
+
+  botEngine.postMessage("uci");
+ }catch(error){
+  botStatus.textContent="Impossibile avviare il bot.";
+ }
+}
+
+document.getElementById("botWhite").onclick=()=>{
+ if(botThinking)return;
+ botHumanColor="w";
+ botStartGame();
+};
+document.getElementById("botBlack").onclick=()=>{
+ if(botThinking)return;
+ botHumanColor="b";
+ botStartGame();
+};
+document.getElementById("botNew").onclick=botStartGame;
+document.getElementById("botUndo").onclick=botUndo;
+
+/* =====================================
+   TRAINER
 ===================================== */
 
 const trainerPuzzles=[
@@ -670,14 +914,9 @@ const trainerPuzzles=[
  }
 ];
 
-let trainerGame=null;
-let trainerSelected=null;
-let trainerPuzzle=null;
-let trainerFinished=false;
-let trainerColor="random";
-let trainerCorrect=0;
-let trainerWrong=0;
-let trainerTotal=0;
+let trainerGame=null,trainerSelected=null,trainerPuzzle=null;
+let trainerFinished=false,trainerColor="random";
+let trainerCorrect=0,trainerWrong=0,trainerTotal=0;
 
 const trainerBoard=document.getElementById("trainerBoard");
 const trainerStatus=document.getElementById("trainerStatus");
@@ -694,6 +933,7 @@ function trainerRender(){
  trainerBoard.innerHTML="";
  const position=trainerGame.board();
  const flip=trainerPuzzle.color==="b";
+
  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
   const actualR=flip?7-r:r,actualC=flip?7-c:c;
   const piece=position[actualR][actualC];
@@ -702,11 +942,11 @@ function trainerRender(){
   button.type="button";
   button.className="trainer-square "+((actualR+actualC)%2===0?"light":"dark");
   if(square===trainerSelected)button.classList.add("selected");
+
   if(piece){
-   const symbols={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
    const span=document.createElement("span");
    span.className="trainer-piece "+(piece.color==="w"?"white":"black");
-   span.textContent=symbols[piece.type];
+   span.textContent=symbols[piece.type.toUpperCase()];
    button.appendChild(span);
   }
   button.setAttribute("aria-label",square);
@@ -737,12 +977,15 @@ function trainerClick(square){
  }
  if(trainerSelected===square){trainerSelected=null;trainerRender();return;}
  if(piece&&piece.color===trainerGame.turn()){trainerSelected=square;trainerRender();return;}
+
  const move=trainerGame.move({from:trainerSelected,to:square,promotion:"q"});
  trainerSelected=null;
  if(!move){trainerRender();return;}
+
  const played=move.from+move.to+(move.promotion||"");
  trainerFinished=true;
  trainerTotal++;
+
  if(played===trainerPuzzle.solution){
   trainerCorrect++;
   trainerMessage.textContent="🎉 Corretto! "+trainerPuzzle.explanation;
@@ -780,6 +1023,7 @@ document.getElementById("trainerSolution").onclick=()=>{
 
 render();
 startEngine();
+startBotEngine();
 
 }
 </script>
