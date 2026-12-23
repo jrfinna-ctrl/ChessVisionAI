@@ -280,13 +280,20 @@ function renderBot(){
  const el=$("botBoard");el.innerHTML="";
  const pos=botGame.board(),flip=humanColor==="b";
  const legal=botSelected?botGame.moves({square:botSelected,verbose:true}):[];
+
+ /* SIMBOLI USATI SOLO SULLA SCACCHIERA DEL BOT */
+ const botSymbols={
+  w:{K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙"},
+  b:{K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟"}
+ };
+
  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
   const rr=flip?7-r:r,cc=flip?7-c:c,p=pos[rr][cc];
   const sq=String.fromCharCode(97+cc)+(8-rr),b=document.createElement("button");
   b.className="square "+((rr+cc)%2===0?"light":"dark");
   if(sq===botSelected)b.classList.add("selected");
   if(legal.some(m=>m.to===sq))b.classList.add("target");
-  if(p)b.innerHTML='<span class="piece '+(p.color==="w"?"white":"black")+'">'+symbols[p.color][p.type.toUpperCase()]+'</span>';
+  if(p)b.innerHTML='<span class="piece '+(p.color==="w"?"white":"black")+'">'+botSymbols[p.color][p.type.toUpperCase()]+'</span>';
   b.onclick=()=>botClick(sq);el.appendChild(b);
  }
  drawBotArrows();
