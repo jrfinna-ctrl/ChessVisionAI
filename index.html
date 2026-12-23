@@ -64,7 +64,9 @@ h3{font-size:16px;color:var(--gold)}
  text-shadow:0 2px 3px #0008
 }
 .piece.black,.bot-piece.black{color:#171717;-webkit-text-fill-color:#171717;-webkit-text-stroke:.5px #000}
-#arrowLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#arrowLayer,#botArrowLayer{
+ position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5
+}
 .controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
 button.action{
  flex:1 1 auto;min-height:43px;background:#293b50;color:var(--text);
@@ -101,6 +103,12 @@ select{
 .bot-settings label{font-size:13px;color:var(--muted)}
 .bot-settings select{margin-top:5px}
 .bot-section-title{color:var(--gold);font-size:15px;font-weight:750;margin:16px 0 8px}
+.bot-hints-title{color:var(--green);font-weight:800;margin-bottom:5px}
+.bot-hint-line{padding:3px 0}
+.bot-hint-line strong{margin-right:5px}
+.bot-hint-line:nth-child(2) strong{color:#39d6a0}
+.bot-hint-line:nth-child(3) strong{color:#2196f3}
+.bot-hint-line:nth-child(4) strong{color:#ff9800}
 hr{border:0;border-top:1px solid var(--border)}
 footer{text-align:center;color:#71859b;font-size:12px;padding:24px 12px}
 @media(max-width:420px){
@@ -170,7 +178,7 @@ footer{text-align:center;color:#71859b;font-size:12px;padding:24px 12px}
 
 <section class="panel" id="botPanel">
 <h2>🤖 Partita contro il Bot</h2>
-<p style="color:#aab7c4;font-size:13px">Sfida Stockfish, scegli il livello e ricevi consigli sulle tue mosse.</p>
+<p style="color:#aab7c4;font-size:13px">Sfida Stockfish e scopri automaticamente le tre migliori alternative alle tue mosse.</p>
 
 <div class="bot-section-title">Impostazioni partita</div>
 <div class="bot-settings">
@@ -194,16 +202,11 @@ footer{text-align:center;color:#71859b;font-size:12px;padding:24px 12px}
 </label>
 <label>Tempo per giocatore
 <select id="botTime">
+<option value="0">Senza tempo</option>
 <option value="3">3 minuti</option>
 <option value="5" selected>5 minuti</option>
 <option value="10">10 minuti</option>
 <option value="15">15 minuti</option>
-</select>
-</label>
-<label>Allenatore
-<select id="botCoachMode">
-<option value="on" selected>Attivo dopo ogni mossa</option>
-<option value="off">Disattivato</option>
 </select>
 </label>
 </div>
@@ -222,6 +225,11 @@ footer{text-align:center;color:#71859b;font-size:12px;padding:24px 12px}
 
 <div class="bot-board" id="botBoard"></div>
 
+<div class="bot-info" id="botHints" style="margin-top:12px">
+<div class="bot-hints-title">🎯 Le tre migliori mosse</div>
+Dopo la tua prima mossa compariranno qui le tre migliori alternative, con le frecce sulla scacchiera.
+</div>
+
 <div class="controls">
 <button class="action" id="botUndo">↶ Annulla turno</button>
 <button class="action" id="botResign">⚑ Abbandona</button>
@@ -229,13 +237,6 @@ footer{text-align:center;color:#71859b;font-size:12px;padding:24px 12px}
 
 <div class="bot-section-title">Cronologia della partita</div>
 <div class="bot-info" id="botMoves">La partita non è ancora iniziata.</div>
-
-<div class="bot-section-title">🧠 Coach intelligente</div>
-<div class="bot-info" id="botCoach">Dopo ogni tua mossa Stockfish controllerà la qualità della scelta e ti suggerirà eventuali alternative.</div>
-<div class="controls">
-<button class="action primary" id="botContinue" disabled>▶ Continua: fai rispondere il bot</button>
-</div>
-<p style="font-size:12px;color:#aab7c4">Il bot aspetta che tu abbia letto il suggerimento prima di rispondere. Puoi disattivare il coach nelle impostazioni.</p>
 </section>
 
 <footer>ChessVisionAI · Versione 3.0 Premium · Analisi e sfida contro Stockfish</footer>
@@ -330,8 +331,6 @@ function requestPositionRefresh(){
  positionFound=[];positionSearchActive=false;precisionPhase=null;precisionCandidates=[];precisionIndex=0;
  worstSearchStarted=false;worstSearchDone=false;worstCandidates=[];worstMoves=[];worstIndex=0;mateScore=null;matePV=[];
  mateResult.textContent="La posizione è cambiata. Analisi precedente non più valida.";
- evaluation.textContent="Valutazione: in attesa della nuova analisi...";
- bestMove.textContent="Mossa migliore: in calcolo...";topMovesElement.textContent="Nuova posizione: analisi in preparazione...";
  if(!engineReady||game.game_over()){
   analyzing=false;pendingAnalysis=false;
   if(game.game_over()){clearArrow();topMovesElement.textContent="Partita terminata.";bestMove.textContent="Mossa migliore: nessuna mossa disponibile.";mateResult.textContent="Partita terminata.";}
@@ -526,53 +525,83 @@ document.getElementById("restart").onclick=()=>{
  render();requestPositionRefresh();
 };
 
-/* BOT: PARTITA, OROLOGIO E COACH */
+/* BOT: PARTITA, TRE SUGGERIMENTI AUTOMATICI E OROLOGIO */
 const botGame=new Chess();
 let botEngine=null,botEngineReady=false,botThinking=false;
 let botHumanColor="w",botSelected=null,botHistory=[],botGameStarted=false;
-let botCoachSearch=false,botAwaitingContinue=false;
-let botCoachPosition="",botCoachPlayed="",botCoachPlayedSan="",botCoachPV=[],botCoachDepth=12;
-let botClockW=300,botClockB=300,botClockTimer=null,botClockActive=false,botClockSide=null,botGameOver=false;
-let botLastHumanMove="";
+let botHintSearch=false,botHintLines={},botHintFen="",botTopMoves=[];
+let botClockW=300,botClockB=300,botClockActive=false,botClockSide=null,botGameOver=false;
 const botBoard=document.getElementById("botBoard");
 const botStatus=document.getElementById("botStatus");
 const botMoves=document.getElementById("botMoves");
 const botDifficulty=document.getElementById("botDifficulty");
-const botCoachBox=document.getElementById("botCoach");
-const botContinue=document.getElementById("botContinue");
+const botHints=document.getElementById("botHints");
 const whiteClock=document.getElementById("whiteClock");
 const blackClock=document.getElementById("blackClock");
+const botTime=document.getElementById("botTime");
 
+function botUntimed(){return botTime.value==="0";}
 function botFormatTime(seconds){
  seconds=Math.max(0,seconds);return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
 }
 function botRenderClock(){
- whiteClock.textContent=botFormatTime(botClockW);blackClock.textContent=botFormatTime(botClockB);
- document.getElementById("whiteClockBox").classList.toggle("active",botClockActive&&botClockSide==="w");
- document.getElementById("blackClockBox").classList.toggle("active",botClockActive&&botClockSide==="b");
- document.getElementById("whiteClockBox").classList.toggle("low",botClockW<=30);
- document.getElementById("blackClockBox").classList.toggle("low",botClockB<=30);
+ whiteClock.textContent=botUntimed()?"∞":botFormatTime(botClockW);
+ blackClock.textContent=botUntimed()?"∞":botFormatTime(botClockB);
+ document.getElementById("whiteClockBox").classList.toggle("active",!botUntimed()&&botClockActive&&botClockSide==="w");
+ document.getElementById("blackClockBox").classList.toggle("active",!botUntimed()&&botClockActive&&botClockSide==="b");
+ document.getElementById("whiteClockBox").classList.toggle("low",!botUntimed()&&botClockW<=30);
+ document.getElementById("blackClockBox").classList.toggle("low",!botUntimed()&&botClockB<=30);
 }
 function botStopClock(){botClockActive=false;botClockSide=null;botRenderClock();}
 function botStartClock(side){
- if(botGameOver)return;
+ if(botGameOver||botUntimed()){botStopClock();return;}
  botClockActive=true;botClockSide=side;botRenderClock();
 }
 function botEndOnTime(loser){
- botGameOver=true;botStopClock();botThinking=false;botCoachSearch=false;botAwaitingContinue=false;botContinue.disabled=true;
+ botGameOver=true;botStopClock();botThinking=false;botHintSearch=false;
  botStatus.textContent=loser===botHumanColor?"⏱ Tempo scaduto! Hai perso.":"⏱ Tempo scaduto! Hai vinto!";
- botCoachBox.textContent="Partita terminata per il tempo.";
+ botHints.textContent="Partita terminata per il tempo.";
 }
 function botTick(){
- if(!botClockActive||botGameOver)return;
+ if(botUntimed()||!botClockActive||botGameOver)return;
  if(botClockSide==="w")botClockW=Math.max(0,botClockW-1);else botClockB=Math.max(0,botClockB-1);
  botRenderClock();
  if(botClockW===0){botEndOnTime("w");return;}
  if(botClockB===0){botEndOnTime("b");return;}
 }
 function botResetClock(){
- const seconds=Number(document.getElementById("botTime").value)*60;
+ const seconds=Number(botTime.value)*60;
  botClockW=seconds;botClockB=seconds;botStopClock();botRenderClock();
+}
+function botClearArrows(){
+ const old=document.getElementById("botArrowLayer");if(old)old.remove();
+}
+function botDrawArrows(items){
+ botClearArrows();if(!items||!items.length)return;
+ const flip=botHumanColor==="b";
+ function coords(square){
+  const file=square.charCodeAt(0)-97,rank=Number(square[1]);
+  return{x:(flip?7-file:file)*100+50,y:(flip?rank-1:8-rank)*100+50};
+ }
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ svg.setAttribute("id","botArrowLayer");
+ svg.setAttribute("viewBox","0 0 800 800");
+ svg.setAttribute("preserveAspectRatio","none");
+ const colors=["#39d6a0","#2196f3","#ff9800"];
+ let defs="<defs>";
+ colors.forEach((color,i)=>{
+  defs+=`<marker id="botArrowHead${i}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3 L0,6 Z" fill="${color}"/></marker>`;
+ });
+ defs+="</defs>";
+ let lines="";
+ items.slice(0,3).forEach((item,i)=>{
+  if(!item.uci||item.uci.length<4)return;
+  const from=coords(item.uci.substring(0,2));
+  const to=coords(item.uci.substring(2,4));
+  lines+=`<line x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" stroke="${colors[i]}" stroke-width="10" stroke-linecap="round" marker-end="url(#botArrowHead${i})" opacity="0.95"/>`;
+ });
+ svg.innerHTML=defs+lines;
+ botBoard.appendChild(svg);
 }
 function botRender(){
  botBoard.innerHTML="";
@@ -586,13 +615,27 @@ function botRender(){
   if(piece){const span=document.createElement("span");span.className="bot-piece "+(piece.color==="w"?"white":"black");span.textContent=symbols[piece.type.toUpperCase()];button.appendChild(span);}
   button.setAttribute("aria-label",square);button.onclick=()=>botClick(square);botBoard.appendChild(button);
  }
+ botDrawArrows(botTopMoves);
+}
+function botUpdateHints(message){
+ let html='<div class="bot-hints-title">🎯 Le tre migliori mosse</div>';
+ if(message){html+=message;botHints.innerHTML=html;return;}
+ if(!botTopMoves.length){html+="Le tre migliori alternative compariranno qui dopo la tua mossa.";botHints.innerHTML=html;return;}
+ botTopMoves.forEach((item,i)=>{
+  const color=["#39d6a0","#2196f3","#ff9800"][i];
+  html+='<div class="bot-hint-line"><strong style="color:'+color+'">'+(i+1)+'. '+item.san+'</strong> <span>('+item.uci+')</span></div>';
+ });
+ html+='<small style="color:#9cacc0">Le frecce indicano le mosse dalla posizione precedente alla tua ultima mossa.</small>';
+ botHints.innerHTML=html;
 }
 function botUpdateStatus(){
  if(botGameOver)return;
- if(botGame.in_checkmate()){botGameOver=true;botStopClock();botStatus.textContent=botGame.turn()===botHumanColor?"♚ Scacco matto! Ha vinto il bot.":"♔ Scacco matto! Hai vinto!";}
+ if(botGame.in_checkmate()){
+  botGameOver=true;botStopClock();
+  botStatus.textContent=botGame.turn()===botHumanColor?"♚ Scacco matto! Ha vinto il bot.":"♔ Scacco matto! Hai vinto!";
+ }
  else if(botGame.in_draw()){botGameOver=true;botStopClock();botStatus.textContent="Partita patta!";}
- else if(botCoachSearch)botStatus.textContent="🧠 Stockfish sta analizzando la tua mossa...";
- else if(botAwaitingContinue)botStatus.textContent="💡 Leggi il suggerimento e premi Continua.";
+ else if(botHintSearch)botStatus.textContent="🧠 Stockfish sta cercando le tre migliori alternative...";
  else if(botThinking)botStatus.textContent="🤖 Il bot sta pensando...";
  else if(botGame.turn()===botHumanColor)botStatus.textContent="È il tuo turno.";
  else botStatus.textContent="Turno del bot.";
@@ -600,21 +643,24 @@ function botUpdateStatus(){
 }
 function botUciToSan(fen,uci){
  if(!uci||uci.length<4||uci==="(none)"||uci==="0000")return "";
- const replay=new Chess(fen),move=replay.move({from:uci.substring(0,2),to:uci.substring(2,4),promotion:uci.length===5?uci[4]:"q"});
+ const replay=new Chess(fen);
+ const moveData={from:uci.substring(0,2),to:uci.substring(2,4)};
+ if(uci.length===5)moveData.promotion=uci[4];
+ const move=replay.move(moveData);
  return move?move.san:"";
 }
 function botStartGame(){
  if(!botEngineReady){botStatus.textContent="Il motore del bot non è ancora pronto.";return;}
  botHumanColor=document.getElementById("botColor").value;
- botGame.reset();botHistory=[];botSelected=null;botThinking=false;botCoachSearch=false;botAwaitingContinue=false;botGameOver=false;
- botContinue.disabled=true;botCoachPV=[];botResetClock();
- botCoachBox.textContent="Nuova partita: il coach è pronto. Dopo ogni tua mossa riceverai un suggerimento.";
+ botGame.reset();botHistory=[];botSelected=null;botThinking=false;botHintSearch=false;botGameOver=false;
+ botTopMoves=[];botHintLines={};botResetClock();
+ botUpdateHints("Fai la tua prima mossa: Stockfish mostrerà automaticamente le tre alternative migliori.");
  botGameStarted=true;botRender();botUpdateStatus();
  if(botHumanColor==="b")botMakeMove();
  else botStartClock("w");
 }
 function botClick(square){
- if(!botGameStarted||botGameOver||botThinking||botCoachSearch||botAwaitingContinue||botGame.game_over())return;
+ if(!botGameStarted||botGameOver||botThinking||botHintSearch||botGame.game_over())return;
  if(botGame.turn()!==botHumanColor)return;
  const piece=botGame.get(square);
  if(botSelected===null){if(piece&&piece.color===botHumanColor)botSelected=square;botRender();return;}
@@ -630,64 +676,70 @@ function botClick(square){
  }
  const beforeFen=botGame.fen(),result=botGame.move({from:botSelected,to:square,promotion});
  botSelected=null;if(!result){botRender();return;}
- botHistory.push({fen:beforeFen,by:"human"});botStopClock();botLastHumanMove=result.san;
- botRender();botUpdateStatus();
- if(!botGame.game_over()){
-  if(document.getElementById("botCoachMode").value==="on")botAnalyzeHumanMove(beforeFen,result);
-  else botMakeMove();
- }else{botCoachBox.textContent="Partita terminata!";botUpdateStatus();}
+ botHistory.push({fen:beforeFen,by:"human"});
+ botStopClock();botTopMoves=[];botClearArrows();botRender();
+ botUpdateHints("Analisi in corso: sto cercando le tre migliori mosse dalla posizione in cui eri prima di muovere.");
+ botUpdateStatus();
+ if(!botGame.game_over())botAnalyzeAlternatives(beforeFen);
+ else{botUpdateHints("Partita terminata.");botUpdateStatus();}
 }
-function botAnalyzeHumanMove(beforeFen,playedMove){
- botThinking=true;botCoachSearch=true;botAwaitingContinue=false;botCoachPosition=beforeFen;
- botCoachPlayed=playedMove.from+playedMove.to+(playedMove.promotion||"");botCoachPlayedSan=playedMove.san;botCoachPV=[];
- botCoachDepth=Math.max(8,Math.min(16,Number(botDifficulty.value)+2));
- botCoachBox.innerHTML="<strong>🧠 Sto analizzando la tua mossa...</strong><br>Stockfish sta cercando la scelta migliore.";
- botContinue.disabled=true;botUpdateStatus();botEngine.postMessage("position fen "+beforeFen);botEngine.postMessage("go depth "+botCoachDepth);
+function botAnalyzeAlternatives(beforeFen){
+ botThinking=true;botHintSearch=true;botHintFen=beforeFen;botHintLines={};botTopMoves=[];
+ botUpdateStatus();
+ const depth=Math.max(8,Math.min(16,Number(botDifficulty.value)+2));
+ botEngine.postMessage("setoption name MultiPV value 3");
+ botEngine.postMessage("position fen "+beforeFen);
+ botEngine.postMessage("go depth "+depth);
 }
-function botFinishCoaching(bestmove){
- botCoachSearch=false;botThinking=false;botAwaitingContinue=true;botStopClock();
- const bestSan=botUciToSan(botCoachPosition,bestmove),playedSan=botCoachPlayedSan;
- let pvText="";
- if(botCoachPV.length){
-  const replay=new Chess(botCoachPosition),sanMoves=[];
-  botCoachPV.forEach(uci=>{
-   if(!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci))return;
-   const move=replay.move({from:uci.substring(0,2),to:uci.substring(2,4),promotion:uci.length===5?uci[4]:undefined});
-   if(move)sanMoves.push(move.san);
-  });pvText=sanMoves.join(" ");
+function botFinishHints(bestmove){
+ const fallback=bestmove&&bestmove!=="(none)"&&bestmove!=="0000"?bestmove:null;
+ const found=Object.keys(botHintLines).map(key=>botHintLines[key]).sort((a,b)=>a.rank-b.rank);
+ if(found.length===0&&fallback)found.push({uci:fallback,rank:1});
+ if(found.length&&fallback&&!found.some(item=>item.uci===fallback)&&found.length<3){
+  found.push({uci:fallback,rank:found.length+1});
  }
- if(bestmove===botCoachPlayed){
-  botCoachBox.innerHTML="<strong style='color:#39d6a0'>🎉 Ottima scelta!</strong><br>Hai giocato: <strong>"+playedSan+"</strong><br>Stockfish conferma che era la sua prima scelta."+(pvText?"<br><br><strong>Variante:</strong> "+pvText:"");
- }else if(bestSan){
-  botCoachBox.innerHTML="<strong style='color:#e6bd70'>💡 C'era una mossa migliore.</strong><br>Hai giocato: <strong>"+playedSan+"</strong><br>Stockfish suggerisce: <strong style='color:#39d6a0'>"+bestSan+"</strong><br><br><strong>Spunto:</strong><br>Confronta le due mosse: controlla la sicurezza del Re, i pezzi non protetti, le minacce e il materiale."+(pvText?"<br><br><strong>Variante calcolata:</strong> "+pvText:"");
- }else botCoachBox.innerHTML="<strong>Analisi terminata.</strong><br>Non è stato possibile ricavare una mossa alternativa.";
- botContinue.disabled=false;botUpdateStatus();
+ botTopMoves=found.slice(0,3).map(item=>({
+  uci:item.uci,
+  san:botUciToSan(botHintFen,item.uci)
+ })).filter(item=>item.san);
+ botHintSearch=false;botThinking=false;
+ botUpdateHints();
+ botRender();
+ if(botTopMoves.length){
+  botStatus.textContent="Analisi completata: ecco le tre migliori alternative. Il bot sta rispondendo...";
+ }else{
+  botUpdateHints("Non sono riuscito a ricavare le alternative per questa posizione.");
+ }
+ if(!botGame.game_over()&&!botGameOver)botMakeMove();
+ else botUpdateStatus();
 }
 function botMakeMove(){
  if(!botEngineReady||botThinking||botGame.game_over()||botGameOver)return;
- botThinking=true;botAwaitingContinue=false;botContinue.disabled=true;botStartClock(botGame.turn());botUpdateStatus();
+ botThinking=true;botStartClock(botGame.turn());botUpdateStatus();
  const depth=Number(botDifficulty.value);
- botEngine.postMessage("position fen "+botGame.fen());botEngine.postMessage("go depth "+depth);
+ botEngine.postMessage("setoption name MultiPV value 1");
+ botEngine.postMessage("position fen "+botGame.fen());
+ botEngine.postMessage("go depth "+depth);
 }
 function botUndo(){
  if(!botGameStarted||botThinking||botGameOver||!botHistory.length)return;
- botStopClock();botAwaitingContinue=false;botCoachSearch=false;botContinue.disabled=true;
- // Annulla sempre l'ultimo turno completo, quando sono presenti entrambe le mosse.
+ botStopClock();botHintSearch=false;
  let undoCount=1;
  if(botHistory.length>=2&&botHistory[botHistory.length-1].by==="bot"&&botHistory[botHistory.length-2].by==="human")undoCount=2;
  for(let i=0;i<undoCount;i++){
   const entry=botHistory.pop();if(entry)botGame.load(entry.fen);
  }
- botSelected=null;botGameOver=false;botCoachBox.textContent="Turno annullato. Puoi riprovare.";
+ botSelected=null;botGameOver=false;botTopMoves=[];botClearArrows();
+ botUpdateHints("Turno annullato. Puoi provare un'altra mossa.");
  botRender();botUpdateStatus();
  if(botGame.turn()===botHumanColor)botStartClock(botHumanColor);
  else botMakeMove();
 }
 function botResign(){
  if(!botGameStarted||botGameOver)return;
- botGameOver=true;botStopClock();botThinking=false;botCoachSearch=false;botAwaitingContinue=false;botContinue.disabled=true;
+ botGameOver=true;botStopClock();botThinking=false;botHintSearch=false;
  botStatus.textContent="Hai abbandonato la partita. Vince il bot.";
- botCoachBox.textContent="Partita terminata per abbandono.";
+ botUpdateHints("Partita terminata per abbandono.");
 }
 function startBotEngine(){
  try{
@@ -695,23 +747,41 @@ function startBotEngine(){
   botEngine.onmessage=function(event){
    const line=String(event.data);
    if(line==="uciok"){botEngine.postMessage("setoption name Hash value 32");botEngine.postMessage("isready");}
-   if(line==="readyok"){botEngineReady=true;botStatus.textContent="Bot pronto! Imposta la partita e premi Inizia nuova partita.";botStartGame();}
-   if(line.startsWith("info ")&&botCoachSearch){const pvMatch=line.match(/\bpv (.+)$/);if(pvMatch)botCoachPV=pvMatch[1].trim().split(/\s+/);}
+   if(line==="readyok"){botEngineReady=true;botStatus.textContent="Bot pronto!";botStartGame();}
+   if(line.startsWith("info ")&&botHintSearch){
+    const pvMatch=line.match(/\bpv (.+)$/);
+    if(pvMatch){
+     const rankMatch=line.match(/\bmultipv (\d+)/);
+     const depthMatch=line.match(/\bdepth (\d+)/);
+     const rank=rankMatch?Number(rankMatch[1]):1;
+     const depth=depthMatch?Number(depthMatch[1]):0;
+     const uci=pvMatch[1].trim().split(/\s+/)[0];
+     if(/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)){
+      const old=botHintLines[rank];
+      if(!old||depth>=old.depth)botHintLines[rank]={uci,rank,depth};
+     }
+    }
+   }
    if(line.startsWith("bestmove ")){
     const move=line.split(/\s+/)[1];
-    if(botCoachSearch){botFinishCoaching(move);return;}
+    if(botHintSearch){botFinishHints(move);return;}
     if(!botThinking)return;
     botThinking=false;
     if(move&&move!=="(none)"&&move!=="0000"&&!botGame.game_over()){
      const beforeFen=botGame.fen();
-     const played=botGame.move({from:move.substring(0,2),to:move.substring(2,4),promotion:move.length===5?move[4]:"q"});
+     const moveData={from:move.substring(0,2),to:move.substring(2,4)};
+     if(move.length===5)moveData.promotion=move[4];
+     const played=botGame.move(moveData);
      if(played)botHistory.push({fen:beforeFen,by:"bot"});
     }
     botRender();botUpdateStatus();
     if(!botGame.game_over()&&!botGameOver)botStartClock(botHumanColor);
    }
   };
-  botEngine.onerror=function(){botStatus.textContent="Errore nel caricamento del motore del bot.";botEngineReady=false;botThinking=false;botCoachSearch=false;botStopClock();};
+  botEngine.onerror=function(){
+   botStatus.textContent="Errore nel caricamento del motore del bot.";
+   botEngineReady=false;botThinking=false;botHintSearch=false;botStopClock();
+  };
   botEngine.postMessage("uci");
  }catch(error){botStatus.textContent="Impossibile avviare il bot.";}
 }
@@ -721,21 +791,19 @@ document.getElementById("botResign").onclick=botResign;
 document.getElementById("botFlip").onclick=()=>{
  document.getElementById("botColor").value=botHumanColor==="w"?"b":"w";
  botHumanColor=document.getElementById("botColor").value;
- if(botGameStarted&&!botThinking&&!botCoachSearch&&!botAwaitingContinue)botStartGame();
+ if(botGameStarted&&!botThinking&&!botHintSearch)botStartGame();
+ else botRender();
 };
 document.getElementById("botColor").onchange=function(){botHumanColor=this.value;};
-document.getElementById("botTime").onchange=()=>{if(!botGameStarted||botGame.history().length===0)botResetClock();};
-botContinue.onclick=()=>{
- if(!botAwaitingContinue||botGameOver)return;
- botAwaitingContinue=false;botContinue.disabled=true;
- if(botGame.game_over()){botUpdateStatus();return;}
- botMakeMove();
+botTime.onchange=()=>{
+ if(!botGameStarted||botGame.history().length===0)botResetClock();
+ else botRenderClock();
 };
 
 render();
 startEngine();
 startBotEngine();
-botClockTimer=setInterval(botTick,1000);
+setInterval(botTick,1000);
 }
 </script>
 </body>
