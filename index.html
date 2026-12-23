@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -221,6 +220,7 @@ const botGame=new Chess();
 let botEngine=null,botReady=false,botThinking=false,botAnalyzingHints=false;
 let humanColor="w",botSelected=null,botHistory=[],botStarted=false,botOver=false;
 let hintLines={},hintRootFen="",topHints=[],botClockW=300,botClockB=300;
+let botPendingSearch=null,botWaitingReady=false;
 let clockSide=null,clockActive=false,clockTimer=null;
 const hintColors=["#20c878","#2196f3","#ff9800"];
 
@@ -338,13 +338,22 @@ function botClick(sq){
 }
 function analyzeAlternatives(beforeFen){
  if(!botReady||botOver)return;
- botThinking=true;botAnalyzingHints=true;hintRootFen=beforeFen;hintLines={};topHints=[];
- $("botHints").textContent="Stockfish sta analizzando la posizione precedente alla tua mossa...";
+ botThinking=true;
+ botAnalyzingHints=true;
+ botWaitingReady=true;
+ hintRootFen=beforeFen;
+ hintLines={};
+ topHints=[];
+ $("botHints").textContent="Stockfish sta analizzando le tre migliori alternative...";
  updateBotStatus();
+ botPendingSearch={
+  fen:beforeFen,
+  depth:Math.max(8,Math.min(16,Number($("botDifficulty").value)+2)),
+  multipv:3
+ };
  botEngine.postMessage("stop");
  botEngine.postMessage("setoption name MultiPV value 3");
- botEngine.postMessage("position fen "+beforeFen);
- botEngine.postMessage("go depth "+Math.max(8,Math.min(16,Number($("botDifficulty").value)+2)));
+ botEngine.postMessage("isready");
 }
 function finishAlternatives(bestmove){
  botAnalyzingHints=false;
@@ -360,11 +369,19 @@ function finishAlternatives(bestmove){
 }
 function makeBotMove(){
  if(!botReady||botThinking||botOver||botGame.game_over())return;
- botThinking=true;botAnalyzingHints=false;
- startClock(botGame.turn());updateBotStatus();
+ botThinking=true;
+ botAnalyzingHints=false;
+ botWaitingReady=true;
+ startClock(botGame.turn());
+ updateBotStatus();
+ botPendingSearch={
+  fen:botGame.fen(),
+  depth:Number($("botDifficulty").value),
+  multipv:1
+ };
+ botEngine.postMessage("stop");
  botEngine.postMessage("setoption name MultiPV value 1");
- botEngine.postMessage("position fen "+botGame.fen());
- botEngine.postMessage("go depth "+Number($("botDifficulty").value));
+ botEngine.postMessage("isready");
 }
 function botUndo(){
  if(!botStarted||botThinking||botOver||!botHistory.length)return;
@@ -387,7 +404,19 @@ function startBotEngine(){
   botEngine.onmessage=e=>{
    const line=String(e.data);
    if(line==="uciok"){botEngine.postMessage("setoption name Hash value 32");botEngine.postMessage("isready");}
-   if(line==="readyok"){botReady=true;$("botStatus").textContent="Motore pronto.";startBotGame();}
+   if(line==="readyok"){
+    if(!botReady){
+     botReady=true;
+     $("botStatus").textContent="Motore pronto.";
+     startBotGame();
+    }else if(botPendingSearch){
+     const search=botPendingSearch;
+     botPendingSearch=null;
+     botWaitingReady=false;
+     botEngine.postMessage("position fen "+search.fen);
+     botEngine.postMessage("go depth "+search.depth);
+    }
+   }
    if(line.startsWith("info ")&&botAnalyzingHints){
     const pv=line.match(/\bpv (.+)$/),mpv=line.match(/\bmultipv (\d+)/),depth=line.match(/\bdepth (\d+)/),cp=line.match(/\bscore cp (-?\d+)/),mate=line.match(/\bscore mate (-?\d+)/);
     if(pv&&depth){
@@ -397,6 +426,7 @@ function startBotEngine(){
     }
    }
    if(line.startsWith("bestmove ")){
+    if(botWaitingReady)return;
     const move=line.split(/\s+/)[1];
     if(botAnalyzingHints){finishAlternatives(move);return;}
     if(!botThinking)return;
