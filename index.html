@@ -145,7 +145,13 @@ footer{text-align:center;color:#71859b;font-size:12px;padding:20px}
 if(typeof Chess==="undefined"){
  document.getElementById("status").textContent="Errore: libreria chess.js non caricata.";
 }else{
-const symbols={K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟"};
+
+/* SIMBOLI CORRETTI: BIANCHI E NERI */
+const symbols={
+ w:{K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙"},
+ b:{K:"♚",Q:"♛",R:"♜",B:"♝",N:"♞",P:"♟"}
+};
+
 const game=new Chess();
 let selected=null,flipped=false,history=[];
 let mainEngine=null,mainReady=false,mainBusy=false;
@@ -160,7 +166,7 @@ function drawBoard(){
   b.className="square "+((rr+cc)%2===0?"light":"dark");
   if(sq===selected)b.classList.add("selected");
   if(legal.some(m=>m.to===sq))b.classList.add("target");
-  if(p)b.innerHTML='<span class="piece '+(p.color==="w"?"white":"black")+'">'+symbols[p.type.toUpperCase()]+'</span>';
+  if(p)b.innerHTML='<span class="piece '+(p.color==="w"?"white":"black")+'">'+symbols[p.color][p.type.toUpperCase()]+'</span>';
   b.onclick=()=>mainClick(sq);el.appendChild(b);
  }
  $("moves").textContent=game.history().join(" · ")||"Nessuna mossa.";
@@ -280,7 +286,7 @@ function renderBot(){
   b.className="square "+((rr+cc)%2===0?"light":"dark");
   if(sq===botSelected)b.classList.add("selected");
   if(legal.some(m=>m.to===sq))b.classList.add("target");
-  if(p)b.innerHTML='<span class="piece '+(p.color==="w"?"white":"black")+'">'+symbols[p.type.toUpperCase()]+'</span>';
+  if(p)b.innerHTML='<span class="piece '+(p.color==="w"?"white":"black")+'">'+symbols[p.color][p.type.toUpperCase()]+'</span>';
   b.onclick=()=>botClick(sq);el.appendChild(b);
  }
  drawBotArrows();
